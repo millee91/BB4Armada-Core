@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+from pathlib import Path
+import sys
+p=Path(sys.argv[1])/'build.sh'; s=p.read_text()
+old='-DBB_LTO="${BB_LTO:-ON}" -DBB_PGO_DIR="$PWD/pgo"'
+new=old+' -DBB_NET=ON -DBB_NET_BBSC=OFF'
+if s.count(old)!=1: raise SystemExit('Unexpected upstream build.sh')
+s=s.replace(old,new,1)
+s=s.replace('-Werror ','-Wno-error ').replace('ninja -C ','ninja -j "${BB_JOBS:-2}" -C ')
+p.write_text(s)
+
+cm=Path(sys.argv[1])/'gpu/CMakeLists.txt'; s=cm.read_text()
+old='find_package(Protobuf CONFIG QUIET)'
+new='''find_package(Protobuf CONFIG QUIET)
+    if (NOT Protobuf_FOUND OR NOT TARGET protobuf::protoc)
+        find_package(Protobuf MODULE REQUIRED)
+    endif()'''
+if s.count(old)!=1: raise SystemExit('Unexpected Protobuf configuration')
+s=s.replace(old,new,1)
+s=s.replace('message(STATUS "Online module: off (missing: ${missing})")','message(FATAL_ERROR "Online module required (missing: ${missing})")')
+cm.write_text(s)
+
+# Defensive diagnostic change: initialize the raw VkImageCreateInfo explicitly.
+# Prior logs faulted in vkCreateImage, but the cause is not yet proven.
+presenter=Path(sys.argv[1])/'gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp'
+s=presenter.read_text()
+old='''    const vk::ImageCreateInfo image_info = {
+        .flags = vk::ImageCreateFlagBits::eMutableFormat,
+        .imageType = vk::ImageType::e2D,
+        .format = format,
+        .extent = {width, height, 1},
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .samples = vk::SampleCountFlagBits::e1,
+        .usage = vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eTransferDst |
+                 vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eSampled,
+    };'''
+new='''    const VkImageCreateInfo unsafe_image_info = {
+        .sType = VK_STRUCTURE_TYPE_IMAGE_CREATE_INFO,
+        .pNext = nullptr,
+        .flags = VK_IMAGE_CREATE_MUTABLE_FORMAT_BIT,
+        .imageType = VK_IMAGE_TYPE_2D,
+        .format = static_cast<VkFormat>(format),
+        .extent = {width, height, 1},
+        .mipLevels = 1,
+        .arrayLayers = 1,
+        .samples = VK_SAMPLE_COUNT_1_BIT,
+        .tiling = VK_IMAGE_TILING_OPTIMAL,
+        .usage = VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT |
+                 VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_SAMPLED_BIT,
+        .sharingMode = VK_SHARING_MODE_EXCLUSIVE,
+        .queueFamilyIndexCount = 0,
+        .pQueueFamilyIndices = nullptr,
+        .initialLayout = VK_IMAGE_LAYOUT_UNDEFINED,
+    };'''
+if s.count(old)!=1: raise SystemExit('Unexpected frame image initialization')
+s=s.replace(old,new,1)
+old='    VkImageCreateInfo unsafe_image_info = static_cast<VkImageCreateInfo>(image_info);\n'
+if s.count(old)!=1: raise SystemExit('Unexpected frame image conversion')
+s=s.replace(old,'',1)
+presenter.write_text(s)
+
+# Add a native 540p output option without renumbering existing settings.
+root=Path(sys.argv[1])
+def replace_exact(path, old, new):
+    p=root/path
+    s=p.read_text()
+    if s.count(old)!=1: raise SystemExit('Unexpected 540p patch context: '+str(path))
+    p.write_text(s.replace(old,new,1))
+
+replace_exact('gpu/shim/bbport_settings.h',
+    'OutputWidths[] = {1280, 1920, 2560, 3840}',
+    'OutputWidths[] = {1280, 1920, 2560, 3840, 960}')
+replace_exact('gpu/shim/bbport_settings.h',
+    'OutputHeights[] = {720, 1080, 1440, 2160}',
+    'OutputHeights[] = {720, 1080, 1440, 2160, 540}')
+replace_exact('gpu/shim/bbport_settings.h', 'OutputCount = 4;', 'OutputCount = 5;')
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    'AddText("3840 x 2160", "3840 x 2160")}',
+    'AddText("3840 x 2160", "3840 x 2160"), AddText("960 x 540", "960 x 540")}')
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    'Final frame: 0-1 1280x720, 2-4 1920x1080, 5-7 2560x1440, 8-10 3840x2160',
+    'Final frame: 720p / 1080p / 1440p / 2160p / 540p (live)')
+
+# In Vela mode avoid desktop fullscreen and prevent ordinary SDL resize requests.
+# Keep WSI surface capabilities authoritative; never force an invalid Vulkan extent.
+replace_exact('gpu/shim/window.cpp',
+    'SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, true);',
+    'SDL_SetBooleanProperty(props, SDL_PROP_WINDOW_CREATE_RESIZABLE_BOOLEAN, !std::getenv("BB_VELA_NATIVE_SURFACE"));')
+replace_exact('gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp',
+    'fsr_settings.enable = EmulatorSettings.IsFsrEnabled();',
+    'fsr_settings.enable = !std::getenv("BB_VELA_NATIVE_SURFACE") && EmulatorSettings.IsFsrEnabled();')
+replace_exact('gpu/shadps4/video_core/renderer_vulkan/vk_presenter.cpp',
+    'fsr_settings.use_rcas = EmulatorSettings.IsRcasEnabled();',
+    'fsr_settings.use_rcas = !std::getenv("BB_VELA_NATIVE_SURFACE") && EmulatorSettings.IsRcasEnabled();')
+
+# ARM64 uses the ImGui overlay, not the x86-only in-game menu. Keep its label
+# array in sync and validate indices before accessing it (540p uses index 4).
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    "\n    static const char* outputs[] = {\"1280 x 720\", \"1920 x 1080\", \"2560 x 1440\", \"3840 x 2160\"};\n",
+    "\n    static const char* outputs[] = {\"1280 x 720\", \"1920 x 1080\", \"2560 x 1440\", \"3840 x 2160\", \"960 x 540\"};\n    static_assert(sizeof(outputs) / sizeof(outputs[0]) == BbSettings::OutputCount, \"Output labels must match dimensions\");\n")
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    "\n            const int output = s.output_res;\n",
+    "\n            const int output = std::clamp(s.output_res.load(), 0, BbSettings::OutputCount - 1);\n")
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    "\n    int output = s.output_res;\n",
+    "\n    int output = std::clamp(s.output_res.load(), 0, BbSettings::OutputCount - 1);\n")
+
+# Evaluate ImGui widgets before reading their modified value. The order of C++
+# function-argument evaluation is unspecified; on some compilers Store received
+# the pre-click value and toggles/sliders appeared stuck.
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    "    Store(value, v, ImGui::Checkbox(label, &v));",
+    "    const bool changed = ImGui::Checkbox(label, &v);\n    Store(value, v, changed);")
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    "    Store(value, v, ImGui::SliderFloat(label, &v, lo, hi, \"%.2f\"));",
+    "    const bool changed = ImGui::SliderFloat(label, &v, lo, hi, \"%.2f\");\n    Store(value, v, changed);")
+
+# Vela's fixed-size startup patch already sets BB_RENDER_RES/BB_OUTPUT_RES.
+# Reflect the fixed mode in the overlay and diagnose the actual WSI size without
+# overriding a compositor-mandated surface extent.
+replace_exact('gpu/shim/bbport_settings.cpp',
+    '    v.startup_preset = v.preset;',
+    '    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        Set(v, "output_res", "960x540");\n        Set(v, "live_resolution", "0");\n    }\n    v.startup_preset = v.preset;')
+replace_exact('gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp',
+    '    SetSurfaceProperties();\n    if (extent.width == 0 || extent.height == 0) {',
+    '    SetSurfaceProperties();\n    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        std::printf("Vela swapchain: %ux%u (window %ux%u)\\n", extent.width, extent.height, width, height);\n        std::fflush(stdout);\n    }\n    if (extent.width == 0 || extent.height == 0) {')
+
+
+# Linux account manager: launch a separate process, never wait on the render thread.
+replace_exact('gpu/shim/bbport_overlay.cpp', '#include <vector>', '''#include <vector>
+#ifndef __ANDROID__
+#include <spawn.h>
+#include <sys/wait.h>
+extern char **environ;
+#endif''')
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    '    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));',
+    '''#ifndef __ANDROID__
+    if (const char* helper = std::getenv("BB_THD_HELPER")) {
+        static pid_t child = 0;
+        if (child > 0 && waitpid(child, nullptr, WNOHANG) != 0) child = 0;
+        if (ImGui::CollapsingHeader("Online / The Hunter's Dream")) {
+            ImGui::TextWrapped("Manage Discord login and online mode. Changes apply after restarting the game from Steam.");
+            ImGui::BeginDisabled(child > 0);
+            if (ImGui::Button("Manage online account")) {
+                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
+                                const_cast<char*>("menu"), nullptr};
+                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
+            }
+            ImGui::EndDisabled();
+        }
+    }
+#endif
+    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));''')
+
+
+# Persistent Vela selection in the native controller-navigable settings.
+replace_exact('gpu/shim/bbport_overlay.cpp', '#include <spawn.h>', '''#include <spawn.h>
+#include <filesystem>
+#include <fstream>''')
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    '    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));',
+    '''#ifndef __ANDROID__
+    if (const char* path = std::getenv("BB_VELA_MODE_FILE")) {
+        ImGui::SeparatorText("Vela (NPU)");
+        static bool enabled = [path]() {
+            std::ifstream in(path);
+            int mode = 0;
+            return (in >> mode) && mode == 1;
+        }();
+        static bool save_failed = false;
+        bool selected = enabled;
+        if (ImGui::Checkbox("Enable Vela at next launch", &selected)) {
+            std::error_code ec;
+            std::filesystem::create_directories(std::filesystem::path(path).parent_path(), ec);
+            std::ofstream out(path);
+            out << (selected ? 1 : 0) << '\\n';
+            out.close();
+            save_failed = !out;
+            if (!save_failed) enabled = selected;
+        }
+        ImGui::TextWrapped("540p fixed rendering; internal GPU upscaling disabled. External Vela integration required.");
+        ImGui::Text("Current profile: %s", std::getenv("BB_VELA_NATIVE_SURFACE") ? "Vela" : "Standard");
+        if (save_failed) ImGui::TextUnformatted("Could not save Vela preference.");
+        ImGui::TextUnformatted("Restart from Steam to apply. Explicit launch flags override this setting.");
+    }
+#endif
+    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));''')
