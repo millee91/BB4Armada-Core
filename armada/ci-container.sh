@@ -1,0 +1,52 @@
+#!/usr/bin/env bash
+set -euo pipefail
+[[ $(uname -m) == aarch64 ]]
+dnf install -y --setopt=install_weak_deps=False git python3 findutils tar gzip coreutils gcc gcc-c++ make cmake ninja-build pkgconf-pkg-config binutils zlib-devel vulkan-headers vulkan-loader-devel SDL3-devel  boost-devel fmt-devel magic_enum-devel robin-map-devel xxhash-devel VulkanMemoryAllocator-devel glslang glslang-devel spirv-headers-devel spirv-tools-devel zydis-devel miniz-devel libX11-devel libxcb-devel xorg-x11-proto-devel wayland-devel clang lld protobuf-devel protobuf-compiler json-devel openssl-devel miniupnpc-devel
+# Match the full FFmpeg already shipped in Armada, not Fedora's -free variant.
+if rpm -q libavcodec >/dev/null 2>&1; then
+  ffver=$(rpm -q --qf '%{VERSION}-%{RELEASE}' libavcodec)
+  # Armada's own base build uses Negativo17's multimedia repository.
+  # Use its matching headers without replacing the device's FFmpeg ABI.
+  dnf install -y --setopt=install_weak_deps=False \
+    --repofrompath 'negativo-multimedia,https://negativo17.org/repos/multimedia/fedora-$releasever/$basearch/' \
+    --setopt=negativo-multimedia.gpgcheck=1 \
+    --setopt=negativo-multimedia.gpgkey=https://negativo17.org/repos/RPM-GPG-KEY-slaanesh \
+    --setopt=negativo-multimedia.repo_gpgcheck=0 \
+    "ffmpeg-devel-$ffver"
+  test "$(rpm -q --qf '%{VERSION}-%{RELEASE}' libavcodec)" = "$ffver"
+else
+  dnf install -y --setopt=install_weak_deps=False libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswresample-free-devel libswscale-free-devel
+fi
+pkg-config --modversion libavcodec libavformat libavutil libswresample libswscale
+export BB_BUILD_ROOT=/work/build BB_JOBS=2
+bash /project/build-armada.sh
+dist=/work/build/kitocato/dist/bloodborne-linux-arm64
+test -x "$dist/app/bin/bb-probe"
+test -s "$dist/app/bin/gpu/libbbnet20.so"
+readelf -h "$dist/app/bin/bb-probe" | grep AArch64 >/dev/null
+test -x "$dist/play-vela.sh"
+test -x "$dist/play-thd.sh"
+test -s "$dist/lib/libbbmako.so"
+test -s "$dist/lsfg-linux/liblsfg-vk.so"
+if [ -f /work/image-digest.txt ]; then cp /work/image-digest.txt "$dist/armada-image.txt"; fi
+printf '%s\n' "${BB_RELEASE_TAG:?Missing release tag}" > "$dist/release-tag.txt"
+test -x "$dist/updater.py"
+tar -C "$(dirname "$dist")" -czf /work/result/bloodborne-armada.tar.gz "$(basename "$dist")"
+# Verify the actual packaged runtime with the same archive validator used on the RP6.
+python3 - "$dist/updater.py" /work/result/bloodborne-armada.tar.gz "$BB_RELEASE_TAG" <<'PY'
+import importlib.util, sys, tempfile
+from pathlib import Path
+src, archive, tag = sys.argv[1:]
+spec = importlib.util.spec_from_file_location("updater", src)
+updater = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(updater)
+if updater.version(tag):
+    with tempfile.TemporaryDirectory(dir="/work") as tmp:
+        updater.extract_runtime(Path(archive), Path(tmp), tag)
+    print("Release archive passed the on-device updater validator")
+PY
+mkdir -p /work/source
+cp -a /project/. /work/source/orchestration
+tar --exclude=.git --exclude=out --exclude=dist --exclude=build --exclude=pgo -czf /work/result/corresponding-source.tar.gz -C /work source -C /work/build src kitocato
+cd /work/result
+sha256sum bloodborne-armada.tar.gz corresponding-source.tar.gz >SHA256SUMS
