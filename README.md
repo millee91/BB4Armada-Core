@@ -1,3 +1,23 @@
+# BB4Armada-Core
+
+Native Bloodborne runtime development for ArmadaOS and Linux ARM64 handhelds, based on [Bloodborne-Android](https://github.com/ducvd89/Bloodborne-Android).
+
+## Roadmap
+
+- Native Vulkan runtime and Retroid Pocket 6 performance profiles.
+- 540p rendering, local AOT compatibility and optional Vela integration.
+- Linux adaptations informed by [bloodborne-linux-arm64](https://github.com/kitocato/bloodborne-linux-arm64).
+
+## Status
+
+Public fork setup only. BB4Armada-specific changes have not yet been migrated or validated here.
+
+See [BB4Armada](https://github.com/millee91/BB4Armada) and [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild). Upstream GPL-2.0 licensing and copyright notices are retained. No proprietary game data is supplied.
+
+---
+
+## Original upstream documentation
+
 <p align="center"><a href="https://paypal.me/Ducvd89"><img src="docs/donate/buy-me-a-claude-token.svg" alt="Buy me a Claude token" height="48"></a></p>
 
 <h1 align="center">Bloodborne-Android</h1>
