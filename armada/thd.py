@@ -252,9 +252,13 @@ def menu():
             gui_run(['--error','--no-markup','--text=Online settings or sign-in failed. Check your connection and account, then retry.'])
 
 if __name__=='__main__':
-    p=argparse.ArgumentParser(); p.add_argument('action',choices=['login','play','logout','menu']); a,rest=p.parse_known_args()
+    p=argparse.ArgumentParser(); p.add_argument('action',choices=['login','play','logout','menu','select-server']); p.add_argument('server',nargs='?',choices=['thd','supermedo']); a,rest=p.parse_known_args()
     gui=bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))
-    if a.action=='menu': menu()
+    if a.action=='select-server':
+        if not a.server: p.error('select-server requires thd or supermedo')
+        store_preference(SERVER_FILE,a.server)
+        print('Online server selected: '+a.server)
+    elif a.action=='menu': menu()
     elif a.action=='login':
         if saved_server()=='supermedo': super_login(gui)
         else: login(gui=gui)
