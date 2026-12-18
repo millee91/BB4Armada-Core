@@ -1,31 +1,20 @@
 # BB4Armada-Core
 
-**Native Bloodborne runtime development for ArmadaOS and Linux ARM64 handhelds.**
+**Native Bloodborne runtime for ArmadaOS and Linux ARM64 handhelds.**
 
 [BB4Armada](https://github.com/millee91/BB4Armada) · [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild)
 
-> **Development status:** Public source migration is in progress. Armada-specific helpers and public candidate build scripts are in `armada/`; the build and device behavior remain unverified.
+## Current release
 
-## Target platform
+The ARM64 runtime is included in the [latest BB4Armada release](https://github.com/millee91/BB4Armada/releases/latest).
 
-BB4Armada-Core targets native Linux ARM64, with the Retroid Pocket 6 running ArmadaOS as the initial development device. It is not intended to be an Android APK distribution.
+- The in-game online menu offers The Hunter's Dream and SuperMedo.
+- The runtime checks public releases and supports automatic updates.
+- Game-specific AOT code is generated locally with BB4Armada-Rebuild from the user's own game files.
 
-The project builds on [Bloodborne-Android](https://github.com/ducvd89/Bloodborne-Android), with Linux adaptations informed by [bloodborne-linux-arm64](https://github.com/kitocato/bloodborne-linux-arm64).
+## Build from source
 
-## Development roadmap
-
-- Native ARM64 runtime and Vulkan rendering.
-- Retroid Pocket 6 performance profiles and 960×540 rendering configuration.
-- Local AOT libraries generated on a Windows PC using BB4Armada-Rebuild.
-- Optional Vela integration for upscaling and frame generation.
-- Folder-based Linux distribution, launch scripts and runtime updates.
-- Bloodborne 1.09 and The Old Hunters compatibility testing.
-
-These are development goals, not a verified feature list for the public fork.
-
-## Installation and builds
-
-No verified BB4Armada-Core release is available here yet. ArmadaOS-specific build and installation instructions will follow migration and testing. The upstream Android APKs and instructions are not BB4Armada releases.
+ArmadaOS build and packaging helpers are in `armada/`. The [candidate build workflow](https://github.com/millee91/BB4Armada/actions/workflows/candidate-builds.yml) compiles Core into a downloadable Actions artifact.
 
 ## Game files
 
@@ -33,7 +22,7 @@ Users must supply their own lawfully obtained game files and generate game-speci
 
 ## License and credits
 
-The original upstream GPL-2.0-or-later license and contributor notices are retained. Upstream identifies the combined online build as GPL-3.0-or-later; both license texts are included for candidate packaging. Thanks to ducvd89, kitocato and all upstream contributors. This unofficial project is not affiliated with Sony or FromSoftware.
+The original upstream GPL-2.0-or-later license and contributor notices are retained. Upstream identifies the combined online build as GPL-3.0-or-later; both license texts and applicable notices are included with the project and release sources. Thanks to ducvd89, kitocato and all upstream contributors. This unofficial project is not affiliated with Sony or FromSoftware.
 
 ## Upstream documentation (historical Android references)
 
