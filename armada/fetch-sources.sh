@@ -14,7 +14,15 @@ verify_source() {
     if [[ "$submodules" == yes ]]; then
         local status
         status=$(git -C "$dest" submodule status --recursive) || return 1
-        if grep -Eq '^[-+U]' <<< "$status"; then return 1; fi
+        # Rebuild intentionally leaves its nested FEX submodule empty (update=none).
+        # The runtime build never uses it. Allow only this known missing gitlink.
+        if [[ "$pin" == d9750900a6472eedc511748e1e640a8798533075 ]]; then
+            status=$(sed -E '/^-9fbdc00bd6401aff3b32d79e78ff98b8a13e4dcf tools\/recomp\/third_party\/FEX[[:space:]]*$/d' <<< "$status")
+        fi
+        if grep -Eq '^[-+U]' <<< "$status"; then
+            printf 'Unexpected submodule status for %s:\n%s\n' "$dest" "$status" >&2
+            return 1
+        fi
     fi
 }
 fetch_source() {
