@@ -30,7 +30,6 @@ test -s "$dist/lib/libbbmako.so"
 test -s "$dist/lsfg-linux/liblsfg-vk.so"
 if [ -f /work/image-digest.txt ]; then cp /work/image-digest.txt "$dist/armada-image.txt"; fi
 printf '%s\n' "${BB_RELEASE_TAG:?Missing release tag}" > "$dist/release-tag.txt"
-printf 'Candidate build: auto-updates disabled until this runtime is released.\n' > "$dist/.candidate-build"
 test -x "$dist/updater.py"
 # Build artifacts cannot carry user data, game executables or game-derived AOT.
 for dir in game aot data; do
