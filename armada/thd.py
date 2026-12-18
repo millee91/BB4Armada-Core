@@ -64,7 +64,7 @@ def saved_server():
 def choose_server(gui,current):
     if not gui:
         return current
-    result=gui_run(['--list','--radiolist','--title=Bloodborne Online Server',
+    result=gui_run(['--list','--radiolist','--print-column=2','--title=Bloodborne Online Server',
                     '--text=Choose the online server for this session.',
                     '--column=Select','--column=Server',
                     'TRUE' if current=='thd' else 'FALSE',"The Hunter's Dream",
