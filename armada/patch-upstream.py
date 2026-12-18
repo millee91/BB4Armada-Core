@@ -127,7 +127,7 @@ replace_exact('gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp',
     '    SetSurfaceProperties();\n    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        std::printf("Vela swapchain: %ux%u (window %ux%u)\\n", extent.width, extent.height, width, height);\n        std::fflush(stdout);\n    }\n    if (extent.width == 0 || extent.height == 0) {')
 
 
-# Linux account manager: launch a separate process, never wait on the render thread.
+# Put the server selector directly in the game settings; do not hide it in an account dialog.
 replace_exact('gpu/shim/bbport_overlay.cpp', '#include <vector>', '''#include <vector>
 #ifndef __ANDROID__
 #include <spawn.h>
@@ -137,33 +137,66 @@ extern char **environ;
 replace_exact('gpu/shim/bbport_overlay.cpp',
     '    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));',
     '''#ifndef __ANDROID__
-    if (const char* helper = std::getenv("BB_THD_HELPER")) {
+    {
         static pid_t child = 0;
-        if (child > 0 && waitpid(child, nullptr, WNOHANG) != 0) child = 0;
-        if (ImGui::CollapsingHeader("Online / The Hunter's Dream")) {
-            ImGui::TextWrapped("Manage Discord login and online mode. Changes apply after restarting the game from Steam.");
-            ImGui::BeginDisabled(child > 0);
-            if (ImGui::Button("Choose The Hunter's Dream")) {
-                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
-                                const_cast<char*>("select-server"), const_cast<char*>("thd"), nullptr};
-                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
-            }
-            ImGui::SameLine();
-            if (ImGui::Button("Choose SuperMedo")) {
-                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
-                                const_cast<char*>("select-server"), const_cast<char*>("supermedo"), nullptr};
-                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
-            }
-            if (ImGui::Button("Manage online account")) {
-                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
-                                const_cast<char*>("menu"), nullptr};
-                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
-            }
-            ImGui::EndDisabled();
+        if (child > 0) {
+            int status = 0;
+            const pid_t result = waitpid(child, &status, WNOHANG);
+            if (result == child || result < 0) child = 0;
         }
+
+        static int selected_server = [] {
+            const char* xdg = std::getenv("XDG_CONFIG_HOME");
+            const char* home = std::getenv("HOME");
+            const std::filesystem::path config =
+                xdg && *xdg ? std::filesystem::path(xdg)
+                            : (home && *home ? std::filesystem::path(home) / ".config"
+                                             : std::filesystem::path(".config"));
+            std::ifstream in(config / "bb-armada" / "online-server");
+            std::string server;
+            return std::getline(in, server) && server == "supermedo" ? 1 : 0;
+        }();
+
+        std::string helper;
+        if (const char* configured = std::getenv("BB_THD_HELPER"); configured && *configured) {
+            helper = configured;
+        } else if (const char* root = std::getenv("BB_UPDATE_ROOT"); root && *root) {
+            helper = (std::filesystem::path(root) / "thd.py").string();
+        } else if (const char* data = std::getenv("BB_DATA_DIR"); data && *data) {
+            helper = (std::filesystem::path(data).parent_path() / "thd.py").string();
+        } else {
+            helper = "../thd.py";
+        }
+
+        const bool helper_ready = std::filesystem::is_regular_file(helper);
+        ImGui::SeparatorText("Online server");
+        ImGui::TextWrapped("Choose the server used at the next game start.");
+        if (!helper_ready) {
+            ImGui::TextWrapped("Online helper was not found: %s", helper.c_str());
+        }
+        ImGui::BeginDisabled(child > 0 || !helper_ready);
+        if (ImGui::RadioButton("The Hunter's Dream", selected_server == 0)) {
+            char* argv[] = {const_cast<char*>("python3"), helper.data(),
+                            const_cast<char*>("select-server"), const_cast<char*>("thd"), nullptr};
+            if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) == 0) selected_server = 0;
+        }
+        ImGui::SameLine();
+        if (ImGui::RadioButton("SuperMedo", selected_server == 1)) {
+            char* argv[] = {const_cast<char*>("python3"), helper.data(),
+                            const_cast<char*>("select-server"), const_cast<char*>("supermedo"), nullptr};
+            if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) == 0) selected_server = 1;
+        }
+        if (ImGui::Button("Manage online account")) {
+            char* argv[] = {const_cast<char*>("python3"), helper.data(),
+                            const_cast<char*>("menu"), nullptr};
+            posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ);
+        }
+        ImGui::EndDisabled();
+        ImGui::TextUnformatted("Restart from Steam to apply the selected server.");
     }
 #endif
     ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));''')
+
 
 
 # Persistent Vela selection in the native controller-navigable settings.
