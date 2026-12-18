@@ -19,7 +19,7 @@ else
 fi
 pkg-config --modversion libavcodec libavformat libavutil libswresample libswscale
 export BB_BUILD_ROOT=/work/build BB_JOBS=2
-bash /project/build-armada.sh
+bash /project/armada/build-armada.sh
 dist=/work/build/kitocato/dist/bloodborne-linux-arm64
 test -x "$dist/app/bin/bb-probe"
 test -s "$dist/app/bin/gpu/libbbnet20.so"
@@ -31,22 +31,35 @@ test -s "$dist/lsfg-linux/liblsfg-vk.so"
 if [ -f /work/image-digest.txt ]; then cp /work/image-digest.txt "$dist/armada-image.txt"; fi
 printf '%s\n' "${BB_RELEASE_TAG:?Missing release tag}" > "$dist/release-tag.txt"
 test -x "$dist/updater.py"
-tar -C "$(dirname "$dist")" -czf /work/result/bloodborne-armada.tar.gz "$(basename "$dist")"
+# Build artifacts cannot carry user data, game executables or game-derived AOT.
+for dir in game aot data; do
+    test -d "$dist/$dir"
+    if find "$dist/$dir" -mindepth 1 -print -quit | grep -q .; then
+        echo "Unexpected persistent files in package: $dir" >&2
+        exit 1
+    fi
+done
+if find "$dist" -type f \( -iname 'eboot.bin' -o -iname 'libbbaot.so' -o -iname '*.pkg' -o -iname '*.self' -o -iname '*.sprx' -o -iname 'license.info' \) -print -quit | grep -q .; then
+    echo 'Unexpected game data in package' >&2
+    exit 1
+fi
+tar -C "$(dirname "$dist")" -czf /work/result/bloodborne-linux-arm64.tar.gz "$(basename "$dist")"
 # Verify the actual packaged runtime with the same archive validator used on the RP6.
-python3 - "$dist/updater.py" /work/result/bloodborne-armada.tar.gz "$BB_RELEASE_TAG" <<'PY'
+python3 - "$dist/updater.py" /work/result/bloodborne-linux-arm64.tar.gz "$BB_RELEASE_TAG" <<'PY'
 import importlib.util, sys, tempfile
 from pathlib import Path
 src, archive, tag = sys.argv[1:]
 spec = importlib.util.spec_from_file_location("updater", src)
 updater = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(updater)
-if updater.version(tag):
-    with tempfile.TemporaryDirectory(dir="/work") as tmp:
-        updater.extract_runtime(Path(archive), Path(tmp), tag)
-    print("Release archive passed the on-device updater validator")
+if not updater.version(tag):
+    raise SystemExit("Release tag does not match the updater format")
+with tempfile.TemporaryDirectory(dir="/work") as tmp:
+    updater.extract_runtime(Path(archive), Path(tmp), tag)
+print("Release archive passed the on-device updater validator")
 PY
-mkdir -p /work/source
-cp -a /project/. /work/source/orchestration
+mkdir -p /work/source/orchestration
+cp -a /project/armada /project/LICENSE /project/README.md /work/source/orchestration/
 tar --exclude=.git --exclude=out --exclude=dist --exclude=build --exclude=pgo -czf /work/result/corresponding-source.tar.gz -C /work source -C /work/build src kitocato
 cd /work/result
-sha256sum bloodborne-armada.tar.gz corresponding-source.tar.gz >SHA256SUMS
+sha256sum bloodborne-linux-arm64.tar.gz corresponding-source.tar.gz >SHA256SUMS

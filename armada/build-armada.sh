@@ -14,7 +14,10 @@ FORK="$SRC/Bloodborne-Android"
 DIST="$KIT/dist/bloodborne-linux-arm64"
 mkdir -p "$SRC"
 git clone --quiet --single-branch --branch v0.4 https://github.com/kitocato/bloodborne-linux-arm64.git "$KIT"
-git clone --quiet --single-branch --branch android-2.4.2 https://github.com/ducvd89/Bloodborne-Android.git "$FORK"
+# Build the pinned upstream baseline from our public fork; orchestration is
+# taken from the checked-out BB4Armada source revision.
+git clone --quiet --no-checkout https://github.com/millee91/BB4Armada-Core.git "$FORK"
+git -C "$FORK" checkout --quiet --detach d9750900a6472eedc511748e1e640a8798533075
 test "$(git -C "$FORK" rev-parse HEAD)" = "d9750900a6472eedc511748e1e640a8798533075"
 git -C "$FORK" submodule update --init --recursive
 git clone --quiet --depth 1 --branch v1.4.363 https://github.com/KhronosGroup/Vulkan-Headers.git "$SRC/Vulkan-Headers"
@@ -56,6 +59,19 @@ while read -r soname path; do
       cp -L "$path" "$DIST/lib/$soname";;
   esac
 done < <(awk '$2 == "=>" && substr($3,1,1)=="/" {print $1, $3}' "$DIST/runtime-dependencies.txt" | sort -u)
+# Record provenance for redistributed host libraries and include their
+# installed license files. Source RPM names allow subsequent release review.
+mkdir -p "$DIST/licenses/rpm"
+while read -r soname path; do
+  [[ -f "$DIST/lib/$soname" ]] || continue
+  rpm -qf --qf "%{NAME} %{VERSION}-%{RELEASE} %{SOURCERPM} %{LICENSE}\n" "$path" >> "$DIST/licenses/rpm-components.txt"
+  pkg=$(rpm -qf --qf '%{NAME}' "$path")
+  mkdir -p "$DIST/licenses/rpm/$pkg"
+  while IFS= read -r license; do
+    [[ -f "$license" ]] || continue
+    cp -L "$license" "$DIST/licenses/rpm/$pkg/"
+  done < <(rpm -qL "$pkg")
+done < <(awk '$2 == "=>" && substr($3,1,1)=="/" {print $1, $3}' "$DIST/runtime-dependencies.txt" | sort -u)
 gcc -O2 -fPIC -shared -fno-builtin -Wl,-soname,libm.so \
   -Wl,--version-script="$KIT/shims/bionic-libm/bionic_libm.map" "$KIT/shims/bionic-libm/bionic_libm.c" -o "$DIST/lib/libm.so"
 install -m755 "$HERE/launch-native.sh" "$DIST/bloodborne.sh"
@@ -67,14 +83,18 @@ for f in "$DIST/app/bin/bb-probe" "$DIST/app/bin/bb-gpu-capabilities" "$DIST"/ap
   strip --strip-debug "$f"
 done
 cp "$FORK/LICENSE" "$DIST/LICENSE"
+mkdir -p "$DIST/licenses"
+cp "$HERE/licenses/GPL-3.0.txt" "$DIST/licenses/"
+cp "$FORK/tools/android/frontend/THIRD_PARTY_LICENSES.txt" "$DIST/licenses/THIRD_PARTY_LICENSES.txt"
+cp "$HERE/README.md" "$DIST/README-BB4Armada.md"
 cp "$FORK/README.md" "$DIST/README-upstream.md"
 cp "$KIT/THIRD_PARTY.md" "$DIST/THIRD_PARTY-shims.md"
-cp "$HERE/README.md" "$DIST/README-THD-VELA.md"
 {
   cat /etc/os-release
   gcc --version | head -n1
   printf '%s\n' "Reference: upstream -O2 generic ARM64 BB_LTO=$BB_LTO BB_PGO=$BB_PGO"
   printf 'Source commit: %s\n' "$(git -C "$FORK" rev-parse HEAD)"
+  printf 'BB4Armada source commit: %s\n' "${BB4ARMADA_SOURCE_SHA:-unknown}"
   rpm -q glibc libstdc++ mesa-vulkan-drivers vulkan-loader SDL3 || true
 } > "$DIST/build-environment.txt"
 printf 'Runtime built: %s\n' "$DIST"

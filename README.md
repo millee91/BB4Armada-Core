@@ -1,17 +1,46 @@
 # BB4Armada-Core
 
-Public migration branch for Linux ARM64 / ArmadaOS platform integration.
+**Native Bloodborne runtime development for ArmadaOS and Linux ARM64 handhelds.**
 
-[Main project](https://github.com/millee91/BB4Armada) · [Rebuild component](https://github.com/millee91/BB4Armada-Rebuild)
+[BB4Armada](https://github.com/millee91/BB4Armada) · [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild)
 
-**Status:** Partial migration; not a verified public release. The public updater uses anonymous GitHub release downloads, with token-free requests tested locally. Runtime compatibility has not been validated on this branch. Existing release identifiers remain unchanged for compatibility.
+> **Development status:** Public source migration is in progress. Armada-specific helpers and public candidate build scripts are in `armada/`; the build and device behavior remain unverified.
 
-The original upstream license and copyright notices apply. Do not redistribute proprietary game data, keys, or game-derived binaries.
+## Target platform
+
+BB4Armada-Core targets native Linux ARM64, with the Retroid Pocket 6 running ArmadaOS as the initial development device. It is not intended to be an Android APK distribution.
+
+The project builds on [Bloodborne-Android](https://github.com/ducvd89/Bloodborne-Android), with Linux adaptations informed by [bloodborne-linux-arm64](https://github.com/kitocato/bloodborne-linux-arm64).
+
+## Development roadmap
+
+- Native ARM64 runtime and Vulkan rendering.
+- Retroid Pocket 6 performance profiles and 960×540 rendering configuration.
+- Local AOT libraries generated on a Windows PC using BB4Armada-Rebuild.
+- Optional Vela integration for upscaling and frame generation.
+- Folder-based Linux distribution, launch scripts and runtime updates.
+- Bloodborne 1.09 and The Old Hunters compatibility testing.
+
+These are development goals, not a verified feature list for the public fork.
+
+## Installation and builds
+
+No verified BB4Armada-Core release is available here yet. ArmadaOS-specific build and installation instructions will follow migration and testing. The upstream Android APKs and instructions are not BB4Armada releases.
+
+## Game files
+
+Users must supply their own lawfully obtained game files and generate game-specific AOT libraries locally. This project does not distribute game data, PKGs, executable dumps or precompiled game-specific AOT libraries.
+
+## License and credits
+
+The original upstream GPL-2.0-or-later license and contributor notices are retained. Upstream identifies the combined online build as GPL-3.0-or-later; both license texts are included for candidate packaging. Thanks to ducvd89, kitocato and all upstream contributors. This unofficial project is not affiliated with Sony or FromSoftware.
 
 ## Upstream documentation (historical Android references)
 
 <details>
-<summary>Original upstream README for this branch</summary>
+<summary>Expand original Bloodborne-Android README</summary>
+
+The following documentation belongs to the original Android project. It is preserved for reference and attribution, not as BB4Armada installation instructions.
 
 <p align="center"><a href="https://paypal.me/Ducvd89"><img src="docs/donate/buy-me-a-claude-token.svg" alt="Buy me a Claude token" height="48"></a></p>
 
@@ -226,6 +255,5 @@ More in [docs/ANDROID_THOR.md](docs/ANDROID_THOR.md). The Linux PC build: [bbpor
 [bloodborne_pc](https://github.com/deadinside28/bloodborne_pc), [shadPS4](https://github.com/shadps4-emu/shadPS4), [ARM_bloodborne_pc](https://github.com/MaSieS4Fun/ARM_bloodborne_pc), [FEX-Emu](https://github.com/FEX-Emu/FEX) (its front end builds the native code in the Rebuild Tool; the CPUID model is ported from it, MIT), [fexdroid](https://github.com/cobrabm12/fexdroid), [Mesa](https://gitlab.freedesktop.org/mesa/mesa), [mesa-unified](https://github.com/whitebelyash/mesa-unified), [StevenMXZ's Turnip builds](https://github.com/StevenMXZ/Adreno-Tools-Drivers), [panvk-kbase-android](https://github.com/JICA98/panvk-kbase-android), [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr) (Qualcomm, BSD-3-Clause), [FSR-Vulkan](https://github.com/FireBurn/FSR-Vulkan), [lsfg-vk](https://github.com/PancakeTAS/lsfg-vk) by PancakeTAS and [GameNative's fork](https://github.com/Ragnarok93/lsfg-vk-android), [GoldHEN cheats](https://github.com/GoldHEN/GoldHEN_Cheat_Repository) (Shiningami), [Hunter's Atlas](https://github.com/MikeTat1988/HuntersAtlas) by MikeTat1988 (live map, map generator and art, GPL-2.0), [BBSC](https://github.com/CLSAMG22/BBSC) (seamless co-op), [droogie/bbhost](https://github.com/droogie/bbhost) (The Hunter's Dream backend, GPL-3.0-or-later). Online servers run by [Seamless Hunt](https://seamlesshunt.com) and [The Hunter's Dream](https://thehuntersdream.com), who are not affiliated with this app.
 
 Licensed under [GPL-2.0-or-later](LICENSE); the online module includes GPL-3.0-or-later code (droogie/bbhost), so the app as a whole is distributed under GPL-3.0-or-later; third-party notices in [THIRD_PARTY_LICENSES.txt](tools/android/frontend/THIRD_PARTY_LICENSES.txt). Not affiliated with Sony Interactive Entertainment, FromSoftware, Qualcomm, Valve or the developers of Lossless Scaling.
-
 
 </details>
