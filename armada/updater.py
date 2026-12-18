@@ -25,7 +25,6 @@ CHECKSUMS = "SHA256SUMS"
 ARCHIVE_ROOT = "bloodborne-linux-arm64"
 PERSISTENT = {"game", "aot", "data", "tune.env", "launch.log", ".bb-updates"}
 GUI = bool(shutil.which("zenity") and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")))
-CFG = Path(os.environ.get("XDG_CONFIG_HOME", str(Path.home() / ".config"))) / "bb-armada"
 
 
 def version(tag):
@@ -69,12 +68,12 @@ def say(message, error=False, dialog=False):
     print(message, file=sys.stderr if error else sys.stdout, flush=True)
     if GUI and dialog:
         subprocess.run(["zenity", "--error" if error else "--info",
-                        "--title=Bloodborne updater", "--no-markup", "--text=" + message])
+                        "--title=BB4Armada updater", "--no-markup", "--text=" + message])
 
 
 def question(message):
     if GUI:
-        return subprocess.run(["zenity", "--question", "--title=Bloodborne updater",
+        return subprocess.run(["zenity", "--question", "--title=BB4Armada updater",
                                "--no-markup", "--text=" + message]).returncode == 0
     if sys.stdin.isatty():
         return input(message + " [y/N] ").strip().lower() in {"y", "yes", "j", "ja"}
@@ -98,26 +97,26 @@ class SafeRedirect(urllib.request.HTTPRedirectHandler):
 OPENER = urllib.request.build_opener(SafeRedirect())
 
 
-def request(url, token, asset=False, timeout=8):
+def request(url, asset=False, timeout=8):
     if not (url.startswith(API + "/") or (asset and url.startswith("https://github.com/" + REPO + "/releases/download/"))):
         raise ValueError("Unexpected GitHub API URL")
     req = urllib.request.Request(url, headers={
         "Accept": "application/octet-stream" if asset else "application/vnd.github+json",
-        "User-Agent": "Bloodborne-Armada-updater",
+        "User-Agent": "BB4Armada-updater",
         "X-GitHub-Api-Version": "2022-11-28",
     })
     return OPENER.open(req, timeout=timeout)
 
 
-def get_json(url, token):
-    with request(url, token) as res:
+def get_json(url):
+    with request(url) as res:
         return json.load(res)
 
 
-def latest_release(token):
+def latest_release():
     # All Bloodborne builds here are prereleases; /releases/latest would miss them.
     for page in range(1, 4):
-        rows = get_json(API + "/releases?per_page=100&page=" + str(page), token)
+        rows = get_json(API + "/releases?per_page=100&page=" + str(page))
         if not isinstance(rows, list):
             raise ValueError("Unexpected GitHub releases response")
         candidates = []
@@ -139,7 +138,7 @@ def latest_release(token):
     return None
 
 
-def download(asset, path, token, progress=None):
+def download(asset, path, progress=None):
     total = int(asset.get("size") or 0)
     count = 0
     digest = hashlib.sha256()
@@ -147,7 +146,7 @@ def download(asset, path, token, progress=None):
     prefix = "https://github.com/" + REPO + "/releases/download/"
     if not url.startswith(prefix):
         raise ValueError("Unexpected public asset URL")
-    with request(url, token, asset=True, timeout=60) as res:
+    with request(url, asset=True, timeout=60) as res:
         if res.headers.get("Content-Type", "").startswith("application/json"):
             raise ValueError("GitHub returned asset metadata instead of a download")
         with path.open("xb") as out:
@@ -242,7 +241,7 @@ class Progress:
         self.proc = None
         if GUI:
             self.proc = subprocess.Popen(
-                ["zenity", "--progress", "--title=Bloodborne updater",
+                ["zenity", "--progress", "--title=BB4Armada updater",
                  "--text=Downloading and verifying the new ARM64 runtime...",
                  "--percentage=0", "--auto-close", "--no-cancel"],
                 stdin=subprocess.PIPE, text=True, stdout=subprocess.DEVNULL)
@@ -293,7 +292,7 @@ class Installation:
     def active(self):
         return self.runtime(self.state.get("active"))
 
-    def install(self, release, token):
+    def install(self, release):
         _, tag, assets = release
         destination = self.versions / tag
         if self.runtime(tag) != self.root:
@@ -304,9 +303,9 @@ class Installation:
             with tempfile.TemporaryDirectory(prefix=".download-", dir=self.base) as tmp, Progress() as progress:
                 tmp = Path(tmp)
                 archive, sums = tmp / ARCHIVE, tmp / CHECKSUMS
-                download(assets[CHECKSUMS], sums, token)
+                download(assets[CHECKSUMS], sums)
                 expected = expected_hash(sums)
-                if download(assets[ARCHIVE], archive, token, progress.write) != expected:
+                if download(assets[ARCHIVE], archive, progress.write) != expected:
                     raise ValueError("SHA256 verification failed")
                 stage = tmp / "runtime"
                 stage.mkdir()
@@ -344,8 +343,8 @@ class Installation:
         return old
 
 
-def handle_update(install, token, manual=False, check_only=False):
-    release = latest_release(token)
+def handle_update(install, manual=False, check_only=False):
+    release = latest_release()
     current = stamp(install.active())
     if not release or (version(current) and release[0] <= version(current)):
         if manual or check_only:
@@ -361,11 +360,11 @@ def handle_update(install, token, manual=False, check_only=False):
         declined = install.state.get("declined") or {}
         if isinstance(declined, dict) and declined.get("tag") == tag and time.time() - declined.get("at", 0) < 86400:
             return
-        if not question("A new Bloodborne build is available.\n" + tag + "\nInstall before playing?"):
+        if not question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?"):
             install.state["declined"] = {"tag":tag, "at":time.time()}
             install.save()
             return
-    install.install(release, token)
+    install.install(release)
     say("Update installed: " + tag, dialog=GUI)
 
 
@@ -387,7 +386,7 @@ def main():
     try:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError:
-        say("Bloodborne or its updater is already running.", error=True, dialog=True)
+        say("BB4Armada or its updater is already running.", error=True, dialog=True)
         return 1
     try:
         # Read state under lock after any preceding updater has completed.
@@ -403,7 +402,7 @@ def main():
         args = [a for a in args if a != "--no-update"]
         if mode or not skip:
             try:
-                handle_update(install, None, manual=mode == "--update", check_only=mode == "--check-update")
+                handle_update(install, manual=mode == "--update", check_only=mode == "--check-update")
             except (OSError, ValueError, tarfile.TarError, urllib.error.URLError, subprocess.SubprocessError) as exc:
                 say("Update unavailable; existing runtime is unchanged. " + str(exc), True, bool(mode))
                 if mode:
@@ -425,5 +424,5 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except (OSError, ValueError, urllib.error.URLError) as exc:
-        say("Bloodborne updater: " + str(exc), True, True)
+        say("BB4Armada updater: " + str(exc), True, True)
         sys.exit(1)
