@@ -3,7 +3,7 @@
 set -e
 B=$(cd -- "$(dirname -- "$(readlink -f "$0")")" && pwd)
 # Folder releases check for updates before loading game libraries. Keep the Steam target stable.
-if [ "${BB_UPDATE_DISPATCHED:-0}" != 1 ] && [ -z "${APPIMAGE:-}" ] && [ ! -f "$B/.candidate-build" ] && [ -f "$B/updater.py" ]; then
+if [ "${BB_UPDATE_DISPATCHED:-0}" != 1 ] && [ -z "${APPIMAGE:-}" ] && [ -f "$B/updater.py" ]; then
     exec python3 "$B/updater.py" "$@"
 fi
 exec >>"$B/launch.log" 2>&1
