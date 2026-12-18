@@ -3,6 +3,7 @@
 set -euo pipefail
 [[ $(uname -m) == aarch64 ]] || { echo 'Native aarch64 required'; exit 1; }
 HERE=$(cd -- "$(dirname -- "$0")" && pwd)
+source "$HERE/git-retry.sh"
 ROOT=${BB_BUILD_ROOT:-$HOME/bb-armada-build}
 export BB_JOBS=${BB_JOBS:-2}
 export BB_TUNE_FLAGS=""
@@ -13,15 +14,16 @@ KIT="$ROOT/kitocato"
 FORK="$SRC/Bloodborne-Android"
 DIST="$KIT/dist/bloodborne-linux-arm64"
 mkdir -p "$SRC"
-git clone --quiet --single-branch --branch v0.4 https://github.com/kitocato/bloodborne-linux-arm64.git "$KIT"
+git_clone_retry --quiet --single-branch --branch v0.4 https://github.com/kitocato/bloodborne-linux-arm64.git "$KIT"
 # Build the pinned upstream baseline from our public fork; orchestration is
 # taken from the checked-out BB4Armada source revision.
-git clone --quiet --no-checkout https://github.com/millee91/BB4Armada-Core.git "$FORK"
+git_clone_retry --quiet --no-checkout https://github.com/millee91/BB4Armada-Core.git "$FORK"
 git -C "$FORK" checkout --quiet --detach d9750900a6472eedc511748e1e640a8798533075
 test "$(git -C "$FORK" rev-parse HEAD)" = "d9750900a6472eedc511748e1e640a8798533075"
-git -C "$FORK" submodule update --init --recursive
-git clone --quiet --depth 1 --branch v1.4.363 https://github.com/KhronosGroup/Vulkan-Headers.git "$SRC/Vulkan-Headers"
-git clone --quiet --depth 1 --branch v0.9.7 https://github.com/Neargye/magic_enum.git "$SRC/magic_enum"
+git_retry -C "$FORK" submodule update --init --recursive
+git_clone_retry --quiet --depth 1 --branch v1.4.363 https://github.com/KhronosGroup/Vulkan-Headers.git "$SRC/Vulkan-Headers"
+git_clone_retry --quiet --depth 1 --branch v0.9.7 https://github.com/Neargye/magic_enum.git "$SRC/magic_enum"
+bash "$HERE/linux-fg/build.sh" --fetch-only "$ROOT" "$DIST"
 python3 "$HERE/patch-upstream.py" "$FORK"
 python3 "$HERE/linux-fg/patch-renderer.py" "$FORK"
 export CMAKE_PREFIX_PATH="$KIT/shims/cmake"
