@@ -89,6 +89,25 @@ cp "$FORK/tools/android/frontend/THIRD_PARTY_LICENSES.txt" "$DIST/licenses/THIRD
 cp "$HERE/README.md" "$DIST/README-BB4Armada.md"
 cp "$FORK/README.md" "$DIST/README-upstream.md"
 cp "$KIT/THIRD_PARTY.md" "$DIST/THIRD_PARTY-shims.md"
+# Preserve notices of compiled-in dependencies (including submodules, shaders,
+# fonts and frame-generation code), not only the shared objects copied above.
+python3 "$HERE/collect-notices.py" "$DIST/licenses/source-trees" \
+    "core=$FORK" "bloodframe=$SRC/bloodframe" "shims=$KIT" \
+    "vulkan_headers=$SRC/Vulkan-Headers" "magic_enum=$SRC/magic_enum"
+# Build-time/header-only packages can contribute code to the runtime as well.
+# Keep the exact source RPM and declared license for review.
+rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{SOURCERPM}\t%{LICENSE}\n' | sort \
+    > "$DIST/licenses/build-environment-rpms.tsv"
+for pkg in boost-devel fmt-devel robin-map-devel VulkanMemoryAllocator-devel \
+    xxhash-devel zydis-devel miniz-devel json-devel openssl-devel protobuf-devel \
+    miniupnpc-devel vulkan-headers SDL3-devel spirv-headers-devel spirv-tools-devel; do
+    rpm -q "$pkg" >/dev/null 2>&1 || continue
+    mkdir -p "$DIST/licenses/rpm/$pkg"
+    while IFS= read -r license; do
+        [[ -f "$license" ]] || continue
+        cp -L "$license" "$DIST/licenses/rpm/$pkg/"
+    done < <(rpm -qL "$pkg")
+done
 {
   cat /etc/os-release
   gcc --version | head -n1
