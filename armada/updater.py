@@ -373,13 +373,9 @@ def handle_update(install, manual=False, check_only=False):
     if not manual:
         if tag == install.state.get("skipped"):
             return
-        declined = install.state.get("declined") or {}
-        if isinstance(declined, dict) and declined.get("tag") == tag and time.time() - declined.get("at", 0) < 86400:
-            return
         if GUI:
             if not question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?"):
-                install.state["declined"] = {"tag":tag, "at":time.time()}
-                install.save()
+                # A dismissed or unavailable dialog must not suppress the next launch's update offer.
                 return
         else:
             # Steam launches sometimes have no DISPLAY variables and no usable dialog.
