@@ -14,6 +14,8 @@ mkdir "$work/result" "$work/build"
 source_cache=${BB_SOURCE_CACHE:-$work/source-cache}
 bash "$repo/armada/fetch-sources.sh" "$source_cache"
 cp -a "$source_cache/src" "$source_cache/kitocato" "$work/build/"
+# Podman runs as root; give the isolated copies matching Git ownership.
+sudo chown -R 0:0 "$work/build"
 image=ghcr.io/armada-os/armada:testing
 tag="bloodborne-armada-$(date -u +%Y%m%d)-${GITHUB_RUN_ID:-0}"
 if [[ ${GITHUB_RUN_ATTEMPT:-1} != 1 ]]; then tag="$tag-a$GITHUB_RUN_ATTEMPT"; fi
