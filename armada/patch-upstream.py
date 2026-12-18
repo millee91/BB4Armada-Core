@@ -143,6 +143,17 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
         if (ImGui::CollapsingHeader("Online / The Hunter's Dream")) {
             ImGui::TextWrapped("Manage Discord login and online mode. Changes apply after restarting the game from Steam.");
             ImGui::BeginDisabled(child > 0);
+            if (ImGui::Button("Choose The Hunter's Dream")) {
+                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
+                                const_cast<char*>("select-server"), const_cast<char*>("thd"), nullptr};
+                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Choose SuperMedo")) {
+                char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
+                                const_cast<char*>("select-server"), const_cast<char*>("supermedo"), nullptr};
+                if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) != 0) child = 0;
+            }
             if (ImGui::Button("Manage online account")) {
                 char* argv[] = {const_cast<char*>("python3"), const_cast<char*>(helper),
                                 const_cast<char*>("menu"), nullptr};
