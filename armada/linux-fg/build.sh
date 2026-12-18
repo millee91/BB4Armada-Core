@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 set -euo pipefail
 here=$(cd -- "$(dirname -- "$0")" && pwd)
+source "$here/../git-retry.sh"
+fetch_only=0
+if [[ ${1:-} == --fetch-only ]]; then
+    fetch_only=1
+    shift
+fi
 root=$1
 dist=$2
 src="$root/src/bloodframe"
 pin=f4ac713aef58d9403a136e179b3b0d163d85eb66
-git clone --quiet https://github.com/ducvd89/bloodframe.git "$src"
-git -C "$src" checkout --quiet --detach "$pin"
-git -C "$src" submodule update --init --recursive
+if [[ ! -d "$src/.git" ]]; then
+    git_clone_retry --quiet https://github.com/ducvd89/bloodframe.git "$src"
+    git -C "$src" checkout --quiet --detach "$pin"
+    git_retry -C "$src" submodule update --init --recursive
+fi
 test "$(git -C "$src" rev-parse HEAD)" = "$pin"
+if [[ "$fetch_only" == 1 ]]; then exit 0; fi
 # Build the portable MAKO core, not the Android AHardwareBuffer adapter.
 cp "$here/bb_mako_native.cpp" "$here/bb_mako_native.h" "$src/mako/"
 cat >> "$src/mako/CMakeLists.txt" <<'EOF'
