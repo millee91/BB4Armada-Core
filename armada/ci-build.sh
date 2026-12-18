@@ -8,7 +8,12 @@ output=$(realpath -m "${1:-$repo/out/armada-test}")
 mkdir -p "$output"
 work=$(mktemp -d "${RUNNER_TEMP:-/tmp}/bb4armada.XXXXXXXX")
 trap 'sudo rm -rf -- "$work"' EXIT
-mkdir "$work/result"
+mkdir "$work/result" "$work/build"
+# Copy clean sources, including submodules, to the isolated build tree.
+# The shared cache must never contain patched code or compiler output.
+source_cache=${BB_SOURCE_CACHE:-$work/source-cache}
+bash "$repo/armada/fetch-sources.sh" "$source_cache"
+cp -a "$source_cache/src" "$source_cache/kitocato" "$work/build/"
 image=ghcr.io/armada-os/armada:testing
 tag="bloodborne-armada-$(date -u +%Y%m%d)-${GITHUB_RUN_ID:-0}"
 if [[ ${GITHUB_RUN_ATTEMPT:-1} != 1 ]]; then tag="$tag-a$GITHUB_RUN_ATTEMPT"; fi
