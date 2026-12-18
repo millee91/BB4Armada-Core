@@ -4,13 +4,27 @@
 
 [BB4Armada](https://github.com/millee91/BB4Armada) · [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild)
 
-## Current release
+## Online play
 
-The ARM64 runtime is included in the [latest BB4Armada release](https://github.com/millee91/BB4Armada/releases/latest).
+The in-game online menu lets you choose **The Hunter's Dream** or **SuperMedo**, sign in, and save your server and online/offline preference locally. The Hunter's Dream uses Discord account linking. SuperMedo supports Discord sign-in or a SuperMedo Online ID and password. You can switch to offline play from the same menu.
 
-- The in-game online menu offers The Hunter's Dream and SuperMedo.
-- The runtime checks public releases and supports automatic updates.
-- Game-specific AOT code is generated locally with BB4Armada-Rebuild from the user's own game files.
+## In-app runtime updates
+
+The standard launcher checks the public BB4Armada GitHub releases at startup. When a newer runtime is available, the updater downloads it, verifies its SHA-256 checksum and activates it. No GitHub login or personal access token is required. The update process keeps the existing `game/`, `aot/`, `data/` and settings files.
+
+## RP6 performance profile
+
+The optional RP6 profile is designed to reduce GPU load while keeping the regular settings file unchanged. It creates a separate `data/bbport-rp6.ini` with:
+
+- 960×540 scene rendering and output, with live resolution enabled.
+- 30 FPS target and model LOD 2.
+- Chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections disabled.
+
+Enable it with the `--rp6-performance` launch option.
+
+## 540p Vela profile
+
+The `--vela` launch option requests a fixed **960×540** scene and output, disables the game's internal upscaler and prepares the runtime for external Vela integration. Vela supplies the upscaling and frame-generation stage through the user's Steam setup.
 
 ## Build from source
 
@@ -18,7 +32,7 @@ ArmadaOS build and packaging helpers are in `armada/`. The [candidate build work
 
 ## Game files
 
-Users must supply their own lawfully obtained game files and generate game-specific AOT libraries locally. This project does not distribute game data, PKGs, executable dumps or precompiled game-specific AOT libraries.
+Users must supply their own lawfully obtained game files and generate game-specific AOT libraries locally with BB4Armada-Rebuild. This project does not distribute game data, PKGs, executable dumps or precompiled game-specific AOT libraries.
 
 ## License and credits
 
