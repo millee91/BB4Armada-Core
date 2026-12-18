@@ -61,6 +61,24 @@ def saved_server():
         value=SERVER_FILE.read_text().strip()
     return value if value in ('thd','supermedo') else 'thd'
 
+def choose_server(gui,current):
+    if not gui:
+        return current
+    result=gui_run(['--list','--radiolist','--title=Bloodborne Online Server',
+                    '--text=Choose the online server for this session.',
+                    '--column=Select','--column=Server',
+                    'TRUE' if current=='thd' else 'FALSE',"The Hunter's Dream",
+                    'TRUE' if current=='supermedo' else 'FALSE','SuperMedo'],
+                   capture_output=True,text=True)
+    if result.returncode:
+        return current
+    choice=result.stdout.strip()
+    selected={'The Hunter\'s Dream':'thd','SuperMedo':'supermedo'}.get(choice)
+    if selected:
+        store_preference(SERVER_FILE,selected)
+        return selected
+    return current
+
 def store_preference(path,value):
     path.parent.mkdir(parents=True,exist_ok=True,mode=0o700)
     fd,name=tempfile.mkstemp(dir=path.parent,prefix='.online-')
@@ -203,7 +221,7 @@ def launch_environment(server,root,data,account,base_env=None):
     return env
 
 def play(args=(), gui=False):
-    server=saved_server()
+    server=choose_server(gui,saved_server())
     if server=='supermedo':
         if not SUPER_ACCOUNT.is_file() and not super_login(gui): raise SystemExit('SuperMedo sign-in cancelled')
         account=read_super_account()
@@ -253,7 +271,15 @@ def menu():
 
 if __name__=='__main__':
     p=argparse.ArgumentParser(); p.add_argument('action',choices=['login','play','logout','menu','select-server']); p.add_argument('server',nargs='?',choices=['thd','supermedo']); a,rest=p.parse_known_args()
-    gui=bool(os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY'))
+    gui=bool(shutil.which('zenity') and (os.environ.get('DISPLAY') or os.environ.get('WAYLAND_DISPLAY')))
+    if not gui and shutil.which('zenity'):
+        runtime=os.environ.get('XDG_RUNTIME_DIR','')
+        if runtime:
+            for socket in sorted(Path(runtime).glob('wayland-*')):
+                if socket.is_socket():
+                    os.environ['WAYLAND_DISPLAY']=socket.name
+                    gui=True
+                    break
     if a.action=='select-server':
         if not a.server: p.error('select-server requires thd or supermedo')
         store_preference(SERVER_FILE,a.server)
