@@ -24,7 +24,23 @@ ARCHIVE = "bloodborne-linux-arm64.tar.gz"
 CHECKSUMS = "SHA256SUMS"
 ARCHIVE_ROOT = "bloodborne-linux-arm64"
 PERSISTENT = {"game", "aot", "data", "tune.env", "launch.log", ".bb-updates"}
-GUI = bool(shutil.which("zenity") and (os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY")))
+def has_graphical_session():
+    if not shutil.which("zenity"):
+        return False
+    if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
+        return True
+    # Steam may omit WAYLAND_DISPLAY while retaining the user's Wayland socket.
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    if runtime:
+        sockets = sorted(Path(runtime).glob("wayland-*"))
+        for socket in sockets:
+            if socket.is_socket():
+                os.environ["WAYLAND_DISPLAY"] = socket.name
+                return True
+    return False
+
+
+GUI = has_graphical_session()
 
 
 def version(tag):
@@ -360,10 +376,15 @@ def handle_update(install, manual=False, check_only=False):
         declined = install.state.get("declined") or {}
         if isinstance(declined, dict) and declined.get("tag") == tag and time.time() - declined.get("at", 0) < 86400:
             return
-        if not question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?"):
-            install.state["declined"] = {"tag":tag, "at":time.time()}
-            install.save()
-            return
+        if GUI:
+            if not question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?"):
+                install.state["declined"] = {"tag":tag, "at":time.time()}
+                install.save()
+                return
+        else:
+            # Steam launches sometimes have no DISPLAY variables and no usable dialog.
+            # Do not silently mark the update declined: install the verified public update.
+            say("No graphical update prompt is available; installing the verified update automatically.")
     install.install(release)
     say("Update installed: " + tag, dialog=GUI)
 
