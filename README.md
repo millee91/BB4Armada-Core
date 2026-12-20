@@ -6,7 +6,7 @@
 
 ## Online play
 
-The in-game online menu lets you choose **The Hunter's Dream** or **SuperMedo**, sign in, and save your server and online/offline preference locally. The Hunter's Dream uses Discord account linking. SuperMedo supports Discord sign-in or a SuperMedo Online ID and password. You can switch to offline play from the same menu.
+BB4Armada-Core supports online play through **The Hunter's Dream**, which uses Discord account linking. You can switch between online and offline play.
 
 ## In-app runtime updates
 
