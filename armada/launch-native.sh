@@ -15,7 +15,7 @@ export BB_PREBUILT=1
 export BB_DATA_DIR="${BB_DATA_DIR:-$B/data}"
 export BB_GAME_DIR="${BB_GAME_DIR:-$B/game}"
 export BB_AOT="${BB_AOT:-$B/aot/libbbaot.so}"
-export BB_FPS="${BB_FPS:-30}"
+export BB_FPS="${BB_FPS:-60}"
 export BB_LIVE_RES=1
 export BB_STALL_DUMP="${BB_STALL_DUMP:-30}"
 # Persistent, user-editable diagnostics for all cached AppImage versions.
@@ -94,7 +94,7 @@ effect_ssr=0
 show_fps=1
 EOF
     fi
-    export BB_LIVE_RES=1 BB_FPS=30
+    export BB_LIVE_RES=1
     echo "RP6 performance profile: $BB_CONFIG"
 fi
 # Exactly one interpolation implementation at a time.
