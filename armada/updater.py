@@ -25,22 +25,67 @@ CHECKSUMS = "SHA256SUMS"
 ARCHIVE_ROOT = "bloodborne-linux-arm64"
 PERSISTENT = {"game", "aot", "data", "tune.env", "launch.log", ".bb-updates"}
 def has_graphical_session():
-    if not shutil.which("zenity"):
-        return False
     if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("DISPLAY"):
         return True
-    # Steam may omit WAYLAND_DISPLAY while retaining the user's Wayland socket.
     runtime = os.environ.get("XDG_RUNTIME_DIR")
     if runtime:
-        sockets = sorted(Path(runtime).glob("wayland-*"))
-        for socket in sockets:
+        for socket in sorted(Path(runtime).glob("wayland-*")):
             if socket.is_socket():
                 os.environ["WAYLAND_DISPLAY"] = socket.name
                 return True
     return False
 
 
-GUI = has_graphical_session()
+def ui_backends():
+    if not has_graphical_session():
+        return []
+    order = ("kdialog", "zenity") if os.environ.get("KDE_FULL_SESSION") or "KDE" in os.environ.get("XDG_CURRENT_DESKTOP", "").upper() else ("zenity", "kdialog")
+    return [name for name in order if shutil.which(name)]
+
+
+GUI = bool(ui_backends())
+LOG_PATH = None
+
+
+def log_event(message):
+    if LOG_PATH is not None:
+        try:
+            with LOG_PATH.open("a", encoding="utf-8") as out:
+                out.write(time.strftime("%Y-%m-%d %H:%M:%S") + " " + message.replace(chr(10), " ") + chr(10))
+        except OSError:
+            pass
+
+
+def ui_environment():
+    blocked = {"LD_LIBRARY_PATH", "LD_PRELOAD", "QT_PLUGIN_PATH",
+               "QT_QPA_PLATFORM_PLUGIN_PATH", "BB_THD_TOKEN",
+               "BB_SHADNET_PASSWORD", "BB_SHADNET_TOKEN", "BB_UPDATE_TOKEN"}
+    return {k: v for k, v in os.environ.items() if k not in blocked}
+
+
+def dialog(kind, message):
+    """Return True/False for a choice, or None when no dialog could be shown."""
+    for backend in ui_backends():
+        if backend == "kdialog":
+            option = {"question": "--yesno", "error": "--error", "info": "--msgbox"}[kind]
+            cmd = [backend, "--title", "BB4Armada updater", option, message]
+        else:
+            option = {"question": "--question", "error": "--error", "info": "--info"}[kind]
+            cmd = [backend, option, "--title=BB4Armada updater", "--no-markup", "--text=" + message]
+        try:
+            result = subprocess.run(cmd, env=ui_environment(), stdout=subprocess.DEVNULL,
+                                    stderr=subprocess.PIPE, text=True)
+        except OSError as exc:
+            log_event("Dialog " + backend + " failed: " + str(exc))
+            continue
+        if result.returncode == 0:
+            return True
+        diagnostic = (result.stderr or "").lower()
+        if result.returncode == 1 and not any(s in diagnostic for s in
+                ("cannot open display", "could not connect to display", "could not load the qt platform", "failed to initialize", "no display")):
+            return False
+        log_event("Dialog " + backend + " failed with exit " + str(result.returncode))
+    return None
 
 
 def version(tag):
@@ -81,19 +126,22 @@ def read_state(path):
 
 
 def say(message, error=False, dialog=False):
+    log_event(message)
     print(message, file=sys.stderr if error else sys.stdout, flush=True)
     if GUI and dialog:
-        subprocess.run(["zenity", "--error" if error else "--info",
-                        "--title=BB4Armada updater", "--no-markup", "--text=" + message])
+        show_dialog("error" if error else "info", message)
+
+
+# Separate name keeps the public say() argument compatible.
+show_dialog = dialog
 
 
 def question(message):
     if GUI:
-        return subprocess.run(["zenity", "--question", "--title=BB4Armada updater",
-                               "--no-markup", "--text=" + message]).returncode == 0
+        return show_dialog("question", message)
     if sys.stdin.isatty():
         return input(message + " [y/N] ").strip().lower() in {"y", "yes", "j", "ja"}
-    return False
+    return None
 
 
 class SafeRedirect(urllib.request.HTTPRedirectHandler):
@@ -255,12 +303,12 @@ def extract_runtime(archive, dest, tag):
 class Progress:
     def __enter__(self):
         self.proc = None
-        if GUI:
+        if GUI and shutil.which("zenity"):
             self.proc = subprocess.Popen(
                 ["zenity", "--progress", "--title=BB4Armada updater",
                  "--text=Downloading and verifying the new ARM64 runtime...",
                  "--percentage=0", "--auto-close", "--no-cancel"],
-                stdin=subprocess.PIPE, text=True, stdout=subprocess.DEVNULL)
+                env=ui_environment(), stdin=subprocess.PIPE, text=True, stdout=subprocess.DEVNULL)
         return self
 
     def write(self, pct):
@@ -362,6 +410,7 @@ class Installation:
 def handle_update(install, manual=False, check_only=False):
     release = latest_release()
     current = stamp(install.active())
+    log_event("Check current=" + str(current) + " latest=" + str(release[1] if release else None))
     if not release or (version(current) and release[0] <= version(current)):
         if manual or check_only:
             say("Already up to date" + (": " + current if current else "."), dialog=True)
@@ -373,22 +422,23 @@ def handle_update(install, manual=False, check_only=False):
     if not manual:
         if tag == install.state.get("skipped"):
             return
-        if GUI:
-            if not question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?"):
-                # A dismissed or unavailable dialog must not suppress the next launch's update offer.
-                return
-        else:
-            # Steam launches sometimes have no DISPLAY variables and no usable dialog.
-            # Do not silently mark the update declined: install the verified public update.
+        answer = question("A new BB4Armada build is available.\n" + tag + "\nInstall before playing?")
+        if answer is False:
+            log_event("Update declined: " + tag)
+            return
+        if answer is None:
             say("No graphical update prompt is available; installing the verified update automatically.")
     install.install(release)
     say("Update installed: " + tag, dialog=GUI)
 
 
 def main():
+    global LOG_PATH
     args = sys.argv[1:]
     root = Path(os.environ.get("BB_UPDATE_ROOT", str(Path(__file__).resolve().parent))).resolve()
     install = Installation(root)
+    LOG_PATH = install.base / "updater.log"
+    log_event("Launch root=" + str(root) + " ui=" + ",".join(ui_backends()))
     manual_flags = {"--update-login", "--check-update", "--update", "--rollback"}
     modes = [a for a in args if a in manual_flags]
     if len(modes) > 1:
