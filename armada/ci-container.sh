@@ -17,6 +17,25 @@ if rpm -q libavcodec >/dev/null 2>&1; then
 else
   dnf install -y --setopt=install_weak_deps=False libavcodec-free-devel libavformat-free-devel libavutil-free-devel libswresample-free-devel libswscale-free-devel
 fi
+# Verify the shared-library ABI used by the RP6 after dependency installation.
+python3 - <<'PYABI'
+import ctypes
+expected = {
+    "libavformat.so.62": ("avformat_version", 62),
+    "libavcodec.so.62": ("avcodec_version", 62),
+    "libavutil.so.60": ("avutil_version", 60),
+    "libswresample.so.6": ("swresample_version", 6),
+    "libswscale.so.9": ("swscale_version", 9),
+}
+for soname, (symbol, major) in expected.items():
+    lib = ctypes.CDLL(soname)
+    fn = getattr(lib, symbol)
+    fn.restype = ctypes.c_uint
+    actual = fn() >> 16
+    if actual != major:
+        raise SystemExit(f"RP6 ABI mismatch: {soname}: {actual} != {major}")
+    print(f"RP6 ABI verified: {soname}")
+PYABI
 pkg-config --modversion libavcodec libavformat libavutil libswresample libswscale
 export BB_BUILD_ROOT=/work/build BB_JOBS=2
 bash /project/armada/build-armada.sh
