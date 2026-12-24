@@ -16,7 +16,8 @@ bash "$repo/armada/fetch-sources.sh" "$source_cache"
 cp -a "$source_cache/src" "$source_cache/kitocato" "$work/build/"
 # Podman runs as root; give the isolated copies matching Git ownership.
 sudo chown -R 0:0 "$work/build"
-image=ghcr.io/armada-os/armada:testing
+# Immutable ARM64 environment from the RP6-compatible 2026-12-23 build.
+image=ghcr.io/armada-os/armada@sha256:e9485296db100e6d52115d99755416c7310efc02a3a9fad35ed7973e5fb9d8870
 tag="bloodborne-armada-$(date -u +%Y%m%d)-${GITHUB_RUN_ID:-0}"
 if [[ ${GITHUB_RUN_ATTEMPT:-1} != 1 ]]; then tag="$tag-a$GITHUB_RUN_ATTEMPT"; fi
 export PYTHONDONTWRITEBYTECODE=1
@@ -28,9 +29,9 @@ fi
 status=0
 (
   sudo podman pull --arch arm64 "docker://$image" || exit $?
-  digest=$(sudo podman image inspect "$image" --format '{{.Digest}}') || exit $?
-  [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || exit 1
-  pinned="${image%:*}@$digest"
+  arch=$(sudo podman image inspect "$image" --format '{{.Architecture}}') || exit $?
+  [[ "$arch" == arm64 ]] || { echo "Unexpected image architecture: $arch" >&2; exit 1; }
+  pinned="$image"
   printf '%s\n' "$pinned" > "$work/image-digest.txt" || exit $?
   source_sha=$(git -C "$repo" rev-parse HEAD) || exit $?
   sudo podman run --rm --pull=never --arch arm64 --user 0:0 --entrypoint /bin/bash \
