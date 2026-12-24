@@ -17,7 +17,7 @@ cp -a "$source_cache/src" "$source_cache/kitocato" "$work/build/"
 # Podman runs as root; give the isolated copies matching Git ownership.
 sudo chown -R 0:0 "$work/build"
 # Immutable ARM64 environment from the RP6-compatible 2026-12-23 build.
-image=ghcr.io/armada-os/armada@sha256:e9485296db100e6d52115d99755416c7310efc02a3a9fad35ed7973e5fb9d8870
+image=ghcr.io/armada-os/armada@sha256:e9485296db100e6d52115d99755416c7310efc02a3a9fad35ed7973e5fb9d887
 tag="bloodborne-armada-$(date -u +%Y%m%d)-${GITHUB_RUN_ID:-0}"
 if [[ ${GITHUB_RUN_ATTEMPT:-1} != 1 ]]; then tag="$tag-a$GITHUB_RUN_ATTEMPT"; fi
 export PYTHONDONTWRITEBYTECODE=1
