@@ -55,7 +55,12 @@ fetch_source() {
     printf 'Fetched source: %s %s\n' "$dest" "$pin"
 }
 fetch_source https://github.com/kitocato/bloodborne-linux-arm64.git 936545c803be146fadc5a1439aad316217dfe6f1 "$root/kitocato" no
-fetch_source https://github.com/millee91/BB4Armada-Core.git d9750900a6472eedc511748e1e640a8798533075 "$root/src/Bloodborne-Android" yes
+if [[ -n ${BB_UPSTREAM_SHA:-} ]]; then
+    [[ "$BB_UPSTREAM_SHA" =~ ^[a-f0-9]{40}$ ]] || { echo "Invalid upstream commit" >&2; exit 1; }
+    fetch_source https://github.com/ducvd89/Bloodborne-Android.git "$BB_UPSTREAM_SHA" "$root/src/Bloodborne-Android" yes
+else
+    fetch_source https://github.com/millee91/BB4Armada-Core.git d9750900a6472eedc511748e1e640a8798533075 "$root/src/Bloodborne-Android" yes
+fi
 fetch_source https://github.com/KhronosGroup/Vulkan-Headers.git 6802bb4733b63ed5efd3adb308a6c885ef180ea1 "$root/src/Vulkan-Headers" no
 fetch_source https://github.com/Neargye/magic_enum.git e046b69a3736d314fad813e159b1c192eaef92cd "$root/src/magic_enum" no
 fetch_source https://github.com/ducvd89/bloodframe.git f4ac713aef58d9403a136e179b3b0d163d85eb66 "$root/src/bloodframe" yes
