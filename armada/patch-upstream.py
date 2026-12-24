@@ -231,3 +231,17 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
     }
 #endif
     ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));''')
+
+
+# Android builds may omit SPIRV-Tools, while the Armada build enables it.
+# The upstream compute adapter calls ValidateModule under BB_HAVE_SPIRV_TOOLS;
+# include its declaration explicitly, as the shadow adapter already does.
+compute = Path(sys.argv[1]) / 'gpu/shadps4/video_core/renderer_vulkan/vk_shader_v2_compute.cpp'
+if compute.is_file():
+    source = compute.read_text()
+    include = '#include "shader/v2/validate.h"'
+    if 'GcnV2::ValidateModule(' in source and include not in source:
+        anchor = '#include "shader/v2/pipeline.h"'
+        if source.count(anchor) != 1:
+            raise SystemExit('Unexpected shader v2 validation include context')
+        compute.write_text(source.replace(anchor, anchor + '\n' + include, 1))
