@@ -127,6 +127,32 @@ class Tests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 u.request("https://example.invalid/file", asset=True)
 
+    def test_missing_dialog_does_not_decline_update(self):
+        with patch.object(u, "latest_release", return_value=self.rel), \
+             patch.object(u, "question", return_value=None), \
+             patch.object(self.install, "install") as install:
+            u.handle_update(self.install)
+            install.assert_called_once_with(self.rel)
+
+    def test_cancel_does_not_suppress_next_offer(self):
+        with patch.object(u, "latest_release", return_value=self.rel), \
+             patch.object(u, "question", return_value=False) as question, \
+             patch.object(self.install, "install") as install:
+            u.handle_update(self.install)
+            u.handle_update(self.install)
+            self.assertEqual(question.call_count, 2)
+            install.assert_not_called()
+            self.assertNotIn("declined", self.install.state)
+
+    def test_dialog_backend_fallback(self):
+        from types import SimpleNamespace
+        results = [SimpleNamespace(returncode=1, stderr="Could not connect to display"),
+                   SimpleNamespace(returncode=0, stderr="")]
+        with patch.object(u, "ui_backends", return_value=["kdialog", "zenity"]), \
+             patch.object(u.subprocess, "run", side_effect=results) as run:
+            self.assertTrue(u.dialog("question", "Update?"))
+            self.assertEqual(run.call_count, 2)
+
     def test_redirect_does_not_forward_token(self):
         import urllib.request
         req = urllib.request.Request(u.API + "/releases/assets/1")
