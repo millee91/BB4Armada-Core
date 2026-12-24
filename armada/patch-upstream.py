@@ -245,3 +245,40 @@ if compute.is_file():
         if source.count(anchor) != 1:
             raise SystemExit('Unexpected shader v2 validation include context')
         compute.write_text(source.replace(anchor, anchor + '\n' + include, 1))
+
+
+# Persist the user's frame-rate choice in the graphics overlay. Apply it before
+# patch generation and runtime initialization on the next launch.
+replace_exact('gpu/shim/bbport_settings.h',
+    '    std::atomic<bool> show_fps{false};',
+    '    std::atomic<bool> show_fps{false};\n    std::atomic<int> fps_limit{60};')
+replace_exact('gpu/shim/bbport_settings.cpp',
+    '    } else if (key == "show_fps") {',
+    '    } else if (key == "fps_limit") {\n        if (value == "30" || value == "60") v.fps_limit = i;\n    } else if (key == "show_fps") {')
+replace_exact('gpu/shim/bbport_settings.cpp',
+    '    put("show_fps", flag(v.show_fps));',
+    '    put("show_fps", flag(v.show_fps));\n    put("fps_limit", std::to_string(v.fps_limit.load()));')
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    '    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));',
+    '''#ifndef __ANDROID__
+    ImGui::SeparatorText(BbSettings::MenuText("Frame rate", "Частота кадров"));
+    int fps_choice = s.fps_limit.load() == 30 ? 0 : 1;
+    const char* fps_options[] = {"30 FPS", "60 FPS"};
+    if (ImGui::Combo(BbSettings::MenuText("Game FPS limit", "Лимит FPS игры"), &fps_choice, fps_options, 2)) {
+        s.fps_limit = fps_choice == 0 ? 30 : 60;
+        dirty = true;
+        BbSettings::Save();
+    }
+    ImGui::TextWrapped("%s", BbSettings::MenuText("Restart the game to apply. Vela frame generation is configured separately.",
+                                                "Перезапустите игру для применения. Генерация кадров Vela настраивается отдельно."));
+#endif
+    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));''')
+replace_exact('run.sh',
+    'fps=${BB_FPS:-uncap}',
+    '''saved_fps=""
+if [[ -f "$BB_CONFIG" ]]; then
+    saved_fps=$(awk -F= '$1 == "fps_limit" && ($2 == "30" || $2 == "60") {v=$2} END {if (v != "") print v}' "$BB_CONFIG")
+fi
+fps=${BB_FPS:-${saved_fps:-${BB_FPS_DEFAULT:-uncap}}}
+export BB_FPS="$fps"''')
+

@@ -15,7 +15,7 @@ export BB_PREBUILT=1
 export BB_DATA_DIR="${BB_DATA_DIR:-$B/data}"
 export BB_GAME_DIR="${BB_GAME_DIR:-$B/game}"
 export BB_AOT="${BB_AOT:-$B/aot/libbbaot.so}"
-export BB_FPS="${BB_FPS:-60}"
+export BB_FPS_DEFAULT=60
 export BB_LIVE_RES=1
 export BB_STALL_DUMP="${BB_STALL_DUMP:-30}"
 # Persistent, user-editable diagnostics for all cached AppImage versions.
@@ -136,3 +136,4 @@ printf 'Stall diagnostic: %s seconds; audio: %s; Vela profile: %s\n' "$BB_STALL_
 test -f "$BB_AOT"
 cd "$B/app"
 exec bash run.sh "$@"
+
