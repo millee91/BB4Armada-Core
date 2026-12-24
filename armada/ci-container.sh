@@ -37,6 +37,15 @@ for soname, (symbol, major) in expected.items():
     print(f"RP6 ABI verified: {soname}")
 PYABI
 pkg-config --modversion libavcodec libavformat libavutil libswresample libswscale
+# Freeze the complete RPM inventory as well as the base image. Repository drift
+# must be reviewed before a new build can be published.
+rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\n' | LC_ALL=C sort > /tmp/actual-rp6-rpms.lock
+if ! cmp -s /project/armada/rp6-build-rpms.lock /tmp/actual-rp6-rpms.lock; then
+  diff -u /project/armada/rp6-build-rpms.lock /tmp/actual-rp6-rpms.lock | head -100 || true
+  echo 'Build RPM inventory differs from the RP6 lock' >&2
+  exit 1
+fi
+echo 'RP6 build RPM inventory verified'
 export BB_BUILD_ROOT=/work/build BB_JOBS=2
 bash /project/armada/build-armada.sh
 dist=/work/build/kitocato/dist/bloodborne-linux-arm64
@@ -48,6 +57,17 @@ test -x "$dist/play-thd.sh"
 test -s "$dist/lib/libbbmako.so"
 test -s "$dist/lsfg-linux/liblsfg-vk.so"
 if [ -f /work/image-digest.txt ]; then cp /work/image-digest.txt "$dist/armada-image.txt"; fi
+if [[ -n ${BB_UPSTREAM_SHA:-} ]]; then
+  python3 - "$dist/upstream-release.json" <<'PYUPSTREAM'
+import json, os, re, sys
+tag, sha = os.environ["BB_UPSTREAM_TAG"], os.environ["BB_UPSTREAM_SHA"]
+if not re.fullmatch(r"android-\d+\.\d+\.\d+", tag) or not re.fullmatch(r"[a-f0-9]{40}", sha):
+    raise SystemExit("Invalid upstream release identity")
+with open(sys.argv[1], "w") as out:
+    json.dump({"tag": tag, "sha": sha}, out)
+    out.write("\n")
+PYUPSTREAM
+fi
 printf '%s\n' "${BB_RELEASE_TAG:?Missing release tag}" > "$dist/release-tag.txt"
 test -x "$dist/updater.py"
 # Build artifacts cannot carry user data, game executables or game-derived AOT.
