@@ -37,6 +37,7 @@ status=0
   source_sha=$(git -C "$repo" rev-parse HEAD) || exit $?
   sudo podman run --rm --pull=never --arch arm64 --user 0:0 --entrypoint /bin/bash \
       -e BB_RELEASE_TAG="$tag" -e BB4ARMADA_SOURCE_SHA="$source_sha" \
+      -e BB_UPSTREAM_SHA="${BB_UPSTREAM_SHA:-}" -e BB_UPSTREAM_TAG="${BB_UPSTREAM_TAG:-}" \
       -v "$repo:/project:ro" -v "$work:/work" "$pinned" /project/armada/ci-container.sh
 ) > "$output/build.log" 2>&1 || status=$?
 sudo chown -R "$(id -u):$(id -g)" "$work"
