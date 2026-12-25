@@ -83,7 +83,7 @@ output_res=960x540
 upscaler=off
 preset=0
 live_resolution=1
-model_lod=2
+model_lod=1
 effect_chromatic_aberration=0
 effect_dof=0
 effect_motion_blur=0
@@ -136,4 +136,5 @@ printf 'Stall diagnostic: %s seconds; audio: %s; Vela profile: %s\n' "$BB_STALL_
 test -f "$BB_AOT"
 cd "$B/app"
 exec bash run.sh "$@"
+
 

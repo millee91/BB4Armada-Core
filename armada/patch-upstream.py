@@ -282,3 +282,70 @@ fi
 fps=${BB_FPS:-${saved_fps:-${BB_FPS_DEFAULT:-uncap}}}
 export BB_FPS="$fps"''')
 
+
+
+
+# Remove unsupported Lowest model detail. Migrate old selections to Lower.
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    '''    const char* lods[] = {BbSettings::MenuText("Highest (-2)", "Максимальная (-2)"),
+                          BbSettings::MenuText("Game default", "Как в игре"),
+                          BbSettings::MenuText("Lower (1)", "Ниже (1)"),
+                          BbSettings::MenuText("Lowest (2)", "Минимальная (2)")};
+    static constexpr int lod_values[] = {-2, 0, 1, 2};
+    int lod_index = 1;
+    for (int i = 0; i < 4; ++i) {''',
+    '''    const char* lods[] = {BbSettings::MenuText("Highest (-2)", "Максимальная (-2)"),
+                          BbSettings::MenuText("Game default", "Как в игре"),
+                          BbSettings::MenuText("Lower (1)", "Ниже (1)")};
+    static constexpr int lod_values[] = {-2, 0, 1};
+    int lod_index = 1;
+    for (int i = 0; i < 3; ++i) {''')
+replace_exact('gpu/shim/bbport_overlay.cpp',
+    '''                          lods[lod_index])) {
+        for (int i = 0; i < 4; ++i) {''',
+    '''                          lods[lod_index])) {
+        for (int i = 0; i < 3; ++i) {''')
+replace_exact('gpu/shim/bbport_settings.cpp',
+    '        v.model_lod = std::clamp(i, -2, 2);',
+    '        v.model_lod = i >= 2 ? 1 : std::clamp(i, -2, 1);')
+replace_exact('gpu/shim/bbport_settings.h',
+    '    std::atomic<int> model_lod{0}; ///< -2 highest .. 2 lowest, 0 the game\'s',
+    '    std::atomic<int> model_lod{0}; ///< -2 highest, 0 game default, 1 lower')
+replace_exact('scripts/patches.py',
+    """# model_lod: -2 highest, 0 the game's, 1 lower, 2 lowest. 2 leaves what the game draws at full detail (near
+# models) alone: 'Model LOD 2 (Lowest)' also draws the ground underfoot from its far model, higher than its collision.
+MODEL_LOD={'-2':'Model LOD -2 (Highest)','1':'Model LOD 1 (Lower)','2':'Model LOD 2 (Lowest), near models kept'}""",
+    """# Old model_lod=2 settings use Lower.
+MODEL_LOD={'-2':'Model LOD -2 (Highest)','1':'Model LOD 1 (Lower)'}""")
+replace_exact('scripts/patches.py',
+    "    lod=MODEL_LOD.get(settings.get('model_lod','0'))",
+    "    lod_value=settings.get('model_lod','0')\n    lod=MODEL_LOD.get('1' if lod_value == '2' else lod_value)")
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    'constexpr int LodValues[] = {-2, 0, 1, 2};',
+    'constexpr int LodValues[] = {-2, 0, 1};')
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    '''    for (int i = 0; i < 4; ++i) {
+        if (LodValues[i] == s.model_lod)''',
+    '''    for (int i = 0; i < 3; ++i) {
+        if (LodValues[i] == s.model_lod)''')
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    '''        "After a restart: 0-1 highest, 2-4 game default, 5-7 lower, 8-10 lowest",
+        "После перезапуска: 0-1 максимальная, 2-4 как в игре, 5-7 ниже, 8-10 минимальная",
+        {AddText("Highest", "Максимальная"), AddText("Game default", "Как в игре"),
+         AddText("Lower", "Ниже"), AddText("Lowest", "Минимальная")},''',
+    '''        "After a restart: highest, game default, lower",
+        "После перезапуска: максимальная, как в игре, ниже",
+        {AddText("Highest", "Максимальная"), AddText("Game default", "Как в игре"),
+         AddText("Lower", "Ниже")},''')
+replace_exact('gpu/shim/bbport_game_menu.cpp',
+    'LodValues[std::clamp(values[ModelLod], 0, 3)]',
+    'LodValues[std::clamp(values[ModelLod], 0, 2)]')
+import re
+patch_xml = root / 'patches/Bloodborne.xml'
+xml = patch_xml.read_text()
+xml, removed = re.subn(r'<Metadata\b[^>]* Name="Model LOD 2 \(Lowest\)[^"]*"[^>]*>.*?</Metadata>',
+                       '', xml, flags=re.DOTALL)
+if removed != 2:
+    raise SystemExit('Unexpected Lowest patch entries: '+str(removed))
+patch_xml.write_text(xml)
+
