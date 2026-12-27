@@ -12,9 +12,13 @@ On ArmadaOS, BB4Armada-Core supports two working community online servers: **The
 
 The standard launcher checks the public BB4Armada GitHub releases at startup. When a newer runtime is available, the updater downloads it, verifies its SHA-256 checksum and activates it. No GitHub login or personal access token is required. The update process keeps the existing `game/`, `aot/`, `data/` and settings files.
 
-## RP6 performance profile
+## Retroid Pocket 6 performance profile
 
-The optional RP6 profile is designed to reduce GPU load while keeping the regular settings file unchanged. It creates a separate `data/bbport-rp6.ini` with:
+All BB4Armada on-device testing has been carried out on a **Retroid Pocket 6 with 12 GB RAM**, running ArmadaOS (Qualcomm Snapdragon 8 Gen 2 / Adreno 740).
+
+Other Snapdragon 8 Gen 2 handhelds, such as the AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
+
+The optional Retroid Pocket 6 profile is designed to reduce GPU load while keeping the regular settings file unchanged. It creates a separate `data/bbport-rp6.ini` with:
 
 - 960×540 scene rendering and output, with live resolution enabled.
 - 30 FPS target and model LOD 2.
