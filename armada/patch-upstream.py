@@ -121,7 +121,7 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
 # overriding a compositor-mandated surface extent.
 replace_exact('gpu/shim/bbport_settings.cpp',
     '    v.startup_preset = v.preset;',
-    '    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        Set(v, "output_res", "960x540");\n        Set(v, "live_resolution", "0");\n    }\n    v.startup_preset = v.preset;')
+    '    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        if (const char* size = std::getenv("BB_OUTPUT_RES")) Set(v, "output_res", size);\n        Set(v, "live_resolution", "0");\n    }\n    v.startup_preset = v.preset;')
 replace_exact('gpu/shadps4/video_core/renderer_vulkan/vk_swapchain.cpp',
     '    SetSurfaceProperties();\n    if (extent.width == 0 || extent.height == 0) {',
     '    SetSurfaceProperties();\n    if (std::getenv("BB_VELA_NATIVE_SURFACE")) {\n        std::printf("Vela swapchain: %ux%u (window %ux%u)\\n", extent.width, extent.height, width, height);\n        std::fflush(stdout);\n    }\n    if (extent.width == 0 || extent.height == 0) {')
@@ -206,6 +206,37 @@ replace_exact('gpu/shim/bbport_overlay.cpp', '#include <spawn.h>', '''#include <
 replace_exact('gpu/shim/bbport_overlay.cpp',
     '    ImGui::SeparatorText(BbSettings::MenuText("Temporal upscaler", "Временной апскейлер"));',
     '''#ifndef __ANDROID__
+    if (const char* path = std::getenv("BB_ASPECT_MODE_FILE")) {
+        ImGui::SeparatorText("Display aspect ratio");
+        static const char* labels[] = {"Auto (display)", "16:9", "4:3", "16:10"};
+        static const char* values[] = {"auto", "16:9", "4:3", "16:10"};
+        static int selected_aspect = [path]() {
+            std::ifstream in(path);
+            std::string value;
+            in >> value;
+            for (int i = 0; i < 4; ++i) if (value == values[i]) return i;
+            return 0;
+        }();
+        static bool aspect_save_failed = false;
+        int choice = selected_aspect;
+        if (ImGui::Combo("Aspect ratio (next launch)", &choice, labels, 4)) {
+            std::error_code ec;
+            const std::filesystem::path target(path);
+            std::filesystem::create_directories(target.parent_path(), ec);
+            const auto temp = target.string() + ".tmp";
+            std::ofstream out(temp);
+            out << values[choice] << '\\n';
+            out.close();
+            if (out && !ec) std::filesystem::rename(temp, target, ec);
+            aspect_save_failed = !out || bool(ec);
+            if (!aspect_save_failed) selected_aspect = choice;
+            else std::filesystem::remove(temp, ec);
+        }
+        const char* active = std::getenv("BB_ASPECT_ACTIVE");
+        ImGui::Text("Active aspect: %s", active ? active : "16:9");
+        if (aspect_save_failed) ImGui::TextUnformatted("Could not save display preference.");
+        ImGui::TextWrapped("Restart from Steam to apply the selected display shape.");
+    }
     if (const char* path = std::getenv("BB_VELA_MODE_FILE")) {
         ImGui::SeparatorText("Vela (NPU)");
         static bool enabled = [path]() {
@@ -224,7 +255,7 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
             save_failed = !out;
             if (!save_failed) enabled = selected;
         }
-        ImGui::TextWrapped("540p fixed rendering; internal GPU upscaling disabled. External Vela integration required.");
+        ImGui::TextWrapped("Fixed rendering follows the selected aspect ratio; internal GPU upscaling is disabled. External Vela integration required. 4:3 may use GPU upscaling in Vela.");
         ImGui::Text("Current profile: %s", std::getenv("BB_VELA_NATIVE_SURFACE") ? "Vela" : "Standard");
         if (save_failed) ImGui::TextUnformatted("Could not save Vela preference.");
         ImGui::TextUnformatted("Restart from Steam to apply. Explicit launch flags override this setting.");
@@ -349,3 +380,36 @@ if removed != 2:
     raise SystemExit('Unexpected Lowest patch entries: '+str(removed))
 patch_xml.write_text(xml)
 
+
+
+# A non-16:9 standard session uses fixed guest targets so camera/UI hooks see the
+# chosen aspect at startup. Keep the saved GPU preset; Vela supplies its exact
+# render/output pair separately. Recompute the fixed scene on in-game restart.
+replace_exact('scripts/patches.py',
+    '        sizes=scaled_sizes(read_settings(a.settings))',
+    '''        settings=read_settings(a.settings)
+        if a.output_res:
+            settings['output_res']=a.output_res
+            if 'BB_UPSCALER' in os.environ:
+                settings['upscaler']=os.environ['BB_UPSCALER']
+            if 'BB_UPSCALE_PRESET' in os.environ:
+                settings['preset']=os.environ['BB_UPSCALE_PRESET']
+        sizes=scaled_sizes(settings)''')
+replace_exact('run.sh',
+    '''if [[ -z ${BB_RENDER_RES:-} ]]; then
+    read -r scaled_render scaled_output < <("$PYTHON" scripts/patches.py --print-scaled --settings "$BB_CONFIG") || true
+fi''',
+    '''if [[ -z ${BB_RENDER_RES:-} ]]; then
+    if [[ -n ${BB_ASPECT_OUTPUT:-} ]]; then
+        read -r scaled_render scaled_output < <("$PYTHON" scripts/patches.py --print-scaled --settings "$BB_CONFIG" --output-res "$BB_ASPECT_OUTPUT") || true
+        if [[ -z ${scaled_output:-} ]]; then
+            # TAA is a live-resolution path; use native rendering instead.
+            export BB_UPSCALER=off
+            scaled_render="$BB_ASPECT_OUTPUT"
+            scaled_output="$BB_ASPECT_OUTPUT"
+        fi
+        export BB_LIVE_RES=0
+    else
+        read -r scaled_render scaled_output < <("$PYTHON" scripts/patches.py --print-scaled --settings "$BB_CONFIG") || true
+    fi
+fi''')

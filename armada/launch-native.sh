@@ -39,6 +39,10 @@ if [ -z "${BB_FG_MODE+x}" ] && [ -f "$BB_VELA_MODE_FILE" ]; then
     read -r saved_vela < "$BB_VELA_MODE_FILE" || true
     if [ "$saved_vela" = 1 ]; then export BB_FG_MODE=vela; fi
 fi
+export BB_ASPECT_MODE_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/bb-armada/aspect-mode"
+if [ -z "${BB_ASPECT_MODE+x}" ] && [ -f "$BB_ASPECT_MODE_FILE" ]; then
+    read -r BB_ASPECT_MODE < "$BB_ASPECT_MODE_FILE" || true
+fi
 original_args=("$@")
 args=()
 if [ "${BB_VELA_PROFILE:-0}" = 1 ]; then
@@ -49,6 +53,7 @@ for arg in "$@"; do
       --offline) export BB_ONLINE=0 ;;
       --online) export BB_ONLINE=1 ;;
       --vela) export BB_FG_MODE=vela ;;
+      --aspect=auto|--aspect=16:9|--aspect=16:10|--aspect=4:3) export BB_ASPECT_MODE="${arg#--aspect=}" ;;
       --rp6-performance) export BB_RP6_PERFORMANCE=1 ;;
       --native) export BB_FG_MODE=off ;;
       --mako) export BB_FG_MODE=mako ;;
@@ -96,6 +101,19 @@ EOF
     export BB_LIVE_RES=1
     echo "RP6 performance profile: $BB_CONFIG"
 fi
+# Resolve the saved aspect once per launch, before patches and Vulkan start.
+. "$B/display-profile.sh"
+export BB_ASPECT_ACTIVE=$(bb_choose_aspect "${BB_ASPECT_MODE:-auto}")
+read -r vela_render aspect_output < <(bb_profile_sizes "$BB_ASPECT_ACTIVE")
+export BB_VELA_RENDER_SIZE="$vela_render"
+if [ "$BB_ASPECT_ACTIVE" != 16:9 ] && [ "${BB_FG_MODE:-off}" != vela ] && [ -z "${BB_RENDER_RES:-}" ]; then
+    export BB_ASPECT_OUTPUT="$aspect_output"
+    export BB_WINDOW_SIZE="${BB_WINDOW_SIZE:-$aspect_output}"
+    export BB_FULLSCREEN="${BB_FULLSCREEN:-0}"
+else
+    unset BB_ASPECT_OUTPUT
+fi
+printf 'Display profile: %s (%s)\n' "$BB_ASPECT_ACTIVE" "${BB_ASPECT_MODE:-auto}"
 # Exactly one interpolation implementation at a time.
 case "${BB_FG_MODE:-off}" in
   mako)

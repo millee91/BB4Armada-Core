@@ -24,6 +24,7 @@ if [[ ${GITHUB_RUN_ATTEMPT:-1} != 1 ]]; then tag="$tag-a$GITHUB_RUN_ATTEMPT"; fi
 export PYTHONDONTWRITEBYTECODE=1
 python3 "$repo/armada/test-updater.py"
 python3 "$repo/armada/test-online.py"
+bash "$repo/armada/test-display-profile.sh"
 if ! command -v podman >/dev/null; then
     sudo apt-get update
     sudo apt-get install -y --no-install-recommends podman

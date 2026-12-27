@@ -71,7 +71,7 @@ install -m755 "$HERE/launch-native.sh" "$DIST/bloodborne.sh"
 install -m755 "$HERE/thd.py" "$DIST/thd.py"
 install -m755 "$HERE/updater.py" "$DIST/updater.py"
 install -m755 "$HERE/play-thd.sh" "$DIST/play-thd.sh"
-install -m755 "$HERE/play-vela.sh" "$HERE/vela-profile.sh" "$DIST/"
+install -m755 "$HERE/play-vela.sh" "$HERE/vela-profile.sh" "$HERE/display-profile.sh" "$DIST/"
 for f in "$DIST/app/bin/bb-probe" "$DIST/app/bin/bb-gpu-capabilities" "$DIST"/app/bin/{cpu,gpu}/*.so; do
   strip --strip-debug "$f"
 done
