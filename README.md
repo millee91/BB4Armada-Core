@@ -16,7 +16,7 @@ The standard launcher checks the public BB4Armada GitHub releases at startup. Wh
 
 All BB4Armada on-device testing has been carried out on a **Retroid Pocket 6 with 12 GB RAM**, running ArmadaOS (Qualcomm Snapdragon 8 Gen 2 / Adreno 740).
 
-Other Snapdragon 8 Gen 2 handhelds, such as the AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
+Other handhelds with Snapdragon 8 Gen 2 or equivalent silicon, such as the Retroid Pocket Nova (QCS8550 / Adreno 740), AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
 
 The optional Retroid Pocket 6 profile is designed to reduce GPU load while keeping the regular settings file unchanged. It creates a separate `data/bbport-rp6.ini` with:
 
