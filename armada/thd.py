@@ -154,13 +154,21 @@ def super_login(gui=False):
     save_super_account(input('Online ID: '),getpass('Password: '))
     return True
 
+def client_version(root):
+    stamp=root/'release-tag.txt'
+    version=stamp.read_text().strip() if stamp.is_file() else 'development'
+    if not version or not all(c.isascii() and (c.isalnum() or c in '.-_') for c in version):
+        version='development'
+    return 'BB4Armada/'+version
+
 def launch_environment(server,root,data,account,base_env=None):
     """Use exactly one backend and keep accounts isolated; don't modify saves."""
     env=dict(os.environ if base_env is None else base_env)
     for name in ('BB_THD_TOKEN','BB_THD_ONLINE_ID','BB_THD_AUTH','BB_THD_SERVER',
                  'BB_THD_RULESET','BB_THD_VERIFY_TLS','BB_SHADNET_NPID',
                  'BB_SHADNET_PASSWORD','BB_SHADNET_TOKEN','BB_SHADNET_SERVER',
-                 'BB_SHADNET_WEBAPI','BB_COMMUNITY_SERVER','BB_NET_BACKEND',
+                 'BB_SHADNET_WEBAPI','BB_COMMUNITY_SERVER','BB_NET_BACKEND','BB_CLIENT_VERSION',
+                 'SHADPS4_P2P_RELAY','BB_NET_BANNER_FILE','BB_NET_STATUS_FILE','BB_UPNP',
                  'SHADPS4_HTTP_HOST_OVERRIDES_JSON'):
         env.pop(name,None)
     module=root/'app/bin/gpu/libbbnet20.so'
@@ -176,6 +184,7 @@ def launch_environment(server,root,data,account,base_env=None):
                        'https://bb-playlog-prod.s3.amazonaws.com:443':SUPER_BASE+':18671',
                        'https://bb-playlog-test.s3.amazonaws.com:443':SUPER_BASE+':18671'})
         env.update(BB_NET_BACKEND='shadnet',BB_COMMUNITY_SERVER=SUPER_BASE,
+                   BB_CLIENT_VERSION=client_version(root),
                    BB_SHADNET_SERVER=SUPER_SHADNET,BB_SHADNET_WEBAPI=SUPER_WEBAPI,
                    BB_SHADNET_NPID=account['id'],BB_SHADNET_PASSWORD=account['password'],BB_USER_NAME=account['id'],
                    BB_NET_STATUS_FILE=str(data/'supermedo-status.txt'),
@@ -205,10 +214,19 @@ def launch_environment(server,root,data,account,base_env=None):
 def play(args=(), gui=False):
     server=saved_server()
     if server=='supermedo':
-        if not SUPER_ACCOUNT.is_file() and not super_login(gui): raise SystemExit('SuperMedo sign-in cancelled')
+        if not SUPER_ACCOUNT.is_file() and not super_login(gui):
+            raise SystemExit('SuperMedo sign-in cancelled; choose Offline or The Hunter’s Dream to continue.')
         account=read_super_account()
     else:
-        if not ACCOUNT.is_file(): login(gui=gui)
+        if not ACCOUNT.is_file():
+            if gui:
+                # Preserve the existing first-launch experience: the in-game
+                # account manager is available even when no THD account exists.
+                env=dict(os.environ,BB_ONLINE='0',BB_THD_LAUNCHED='1')
+                args=[a for a in args if a not in ('--online','--offline')]
+                os.execve(str(ROOT/'bloodborne.sh'),[str(ROOT/'bloodborne.sh'),*args,'--offline'],env)
+                return
+            login(gui=gui)
         account=json.loads(ACCOUNT.read_text())
     data=Path(os.environ.get('BB_DATA_DIR',ROOT/'data'))
     env=launch_environment(server,ROOT,data,account)
@@ -258,6 +276,10 @@ if __name__=='__main__':
         if not a.server: p.error('select-server requires thd or supermedo')
         store_preference(SERVER_FILE,a.server)
         print('Online server selected: '+a.server)
+        # When selected in-game, link now rather than hiding a first-run prompt
+        # behind the next Steam launch. Cancellation leaves the preference saved.
+        if a.server=='supermedo' and gui and not SUPER_ACCOUNT.is_file():
+            super_login(gui=True)
     elif a.action=='menu': menu()
     elif a.action=='login':
         if saved_server()=='supermedo': super_login(gui)

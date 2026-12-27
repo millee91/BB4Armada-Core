@@ -64,13 +64,12 @@ if [ "${BB_FG_MODE:-off}" = vela ]; then
 fi
 if [ "${BB_ONLINE:-1}" = 0 ]; then
     export BB_ONLINE=0
-    unset BB_THD_TOKEN BB_THD_ONLINE_ID BB_NET_BACKEND BB_NET_MODULE SHADPS4_HTTP_HOST_OVERRIDES_JSON
+    unset BB_THD_TOKEN BB_THD_ONLINE_ID BB_THD_AUTH BB_THD_SERVER BB_NET_BACKEND BB_NET_MODULE SHADPS4_HTTP_HOST_OVERRIDES_JSON
+    unset BB_SHADNET_NPID BB_SHADNET_PASSWORD BB_SHADNET_TOKEN BB_SHADNET_SERVER BB_SHADNET_WEBAPI BB_COMMUNITY_SERVER BB_CLIENT_VERSION
 elif [ "${BB_THD_LAUNCHED:-0}" != 1 ]; then
-    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ] && [ ! -f "${XDG_CONFIG_HOME:-$HOME/.config}/bb-armada/thd-account.json" ]; then
-        export BB_ONLINE=0
-    else
-        exec python3 "$B/thd.py" play "${original_args[@]}"
-    fi
+    # The helper chooses the account for the selected backend; it preserves
+    # the existing first-launch THD behavior and handles SuperMedo login.
+    exec python3 "$B/thd.py" play "${original_args[@]}"
 fi
 # Opt-in low GPU load profile; preserve the normal settings file.
 if [ "${BB_RP6_PERFORMANCE:-0}" = 1 ]; then

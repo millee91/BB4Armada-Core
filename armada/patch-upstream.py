@@ -145,7 +145,7 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
             if (result == child || result < 0) child = 0;
         }
 
-        static int selected_server = [] {
+        const int selected_server = [] {
             const char* xdg = std::getenv("XDG_CONFIG_HOME");
             const char* home = std::getenv("HOME");
             const std::filesystem::path config =
@@ -170,7 +170,7 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
 
         const bool helper_ready = std::filesystem::is_regular_file(helper);
         ImGui::SeparatorText("Online server");
-        ImGui::TextWrapped("Choose the server used at the next game start.");
+        ImGui::TextWrapped("Choose the server used at the next game start. SuperMedo is experimental.");
         if (!helper_ready) {
             ImGui::TextWrapped("Online helper was not found: %s", helper.c_str());
         }
@@ -178,13 +178,13 @@ replace_exact('gpu/shim/bbport_overlay.cpp',
         if (ImGui::RadioButton("The Hunter's Dream", selected_server == 0)) {
             char* argv[] = {const_cast<char*>("python3"), helper.data(),
                             const_cast<char*>("select-server"), const_cast<char*>("thd"), nullptr};
-            if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) == 0) selected_server = 0;
+            posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ);
         }
         ImGui::SameLine();
         if (ImGui::RadioButton("SuperMedo", selected_server == 1)) {
             char* argv[] = {const_cast<char*>("python3"), helper.data(),
                             const_cast<char*>("select-server"), const_cast<char*>("supermedo"), nullptr};
-            if (posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ) == 0) selected_server = 1;
+            posix_spawnp(&child, "python3", nullptr, nullptr, argv, environ);
         }
         if (ImGui::Button("Manage online account")) {
             char* argv[] = {const_cast<char*>("python3"), helper.data(),
