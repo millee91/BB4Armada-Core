@@ -6,7 +6,7 @@
 
 ## Online play
 
-BB4Armada-Core supports online play through **The Hunter's Dream**, which uses Discord account linking. You can switch between online and offline play.
+On ArmadaOS, BB4Armada-Core supports two working community online servers: **The Hunter's Dream** (Discord account linking) and **SuperMedo** (Discord account linking or Online ID and password). Both can be freely selected in the in-game online settings; the saved server selection takes effect on the next launch. Online and offline play can also be selected. BB4Armada is an independent, unofficial client for these services.
 
 ## In-app runtime updates
 
