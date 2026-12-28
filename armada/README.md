@@ -2,11 +2,11 @@
 
 The scripts here compile the open-source compatibility runtime and package source and runtime tools for Linux ARM64. They do not read user game files or compile user game code in CI. The public updater requires no personal GitHub token.
 
-The main project checks stable upstream Android releases on a schedule. Its automatic build publishes a prerelease only after the locked build and separate ARM64 archive verification pass. Manual builds produce test artifacts only. The runtime baseline is the public fork's pinned android-2.4.2 commit. The orchestration source revision and container image digest are recorded with every build. The container archives the patched source and upstream dependency source trees; bundled RPM libraries are inventoried for license review.
+The main project checks stable upstream Android releases on a schedule. Its automatic build publishes a prerelease only after the locked build and separate ARM64 archive verification pass. Manual builds produce test artifacts only. Manual baseline builds use the pinned Core source revision; automatic builds resolve the current official stable Android release to an immutable commit. The orchestration source revision and container image digest are recorded with every build. The container archives the patched source and upstream dependency source trees; bundled RPM libraries are inventoried for license review.
 
 Upstream Core states GPL-2.0-or-later for its code and GPL-3.0-or-later for the combined online build; retain both license texts and all original notices. Bloodframe's code retains its MIT notice. The external model is not bundled by this script. No proprietary game data, executable dumps, keys or generated AOT libraries belong in the package.
 
-The public build has not yet been validated on an ArmadaOS console. Third-party online transport and the complete dependency redistribution inventory remain subject to release review.
+Stable runtime builds have been tested on the 12 GB Retroid Pocket 6 running ArmadaOS, including native 4:3 rendering and Vela detection. The Nova-targeted 4:3 display profile is implemented; Nova and 16:10 device testing remain pending. Third-party online transport and the complete dependency redistribution inventory remain subject to release review.
 
 ## RP6 build and release checks
 
