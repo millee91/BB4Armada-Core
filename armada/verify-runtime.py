@@ -2,6 +2,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later
 """Validate the shipped archive without installing build dependencies."""
 import argparse
+import ast
 import json
 import os
 from pathlib import Path, PurePosixPath
@@ -22,7 +23,34 @@ def extract(archive, destination):
         tar.extractall(destination, filter="data")
 
 
+def check_display_profile(root):
+    # Test the actual shipped scripts, not just the source checkout. Explicit
+    # selections must win over the physical panel's detected aspect.
+    subprocess.run(["/bin/bash", "-euc", """
+        source "$1"
+        export BB_DISPLAY_SIZE=1920x1080
+        [[ $(bb_choose_aspect 4:3) == 4:3 ]]
+        [[ $(bb_choose_aspect 16:10) == 16:10 ]]
+        export BB_DISPLAY_SIZE=1280x960
+        [[ $(bb_choose_aspect 16:9) == 16:9 ]]
+        [[ $(bb_choose_aspect auto) == 4:3 ]]
+        [[ $(bb_profile_sizes 4:3) == '640x480 1280x960' ]]
+        """, "display-profile-test", str(root / "display-profile.sh")], check=True)
+
+    # Assert the startup generator uses the catalog's canonical scene bytes,
+    # independent of BB_RENDER_RES. The requested size remains in the runtime
+    # environment for the native scene-immediate hook slots.
+    tree = ast.parse((root / "app/scripts/patches.py").read_text())
+    main = next(n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "main")
+    calls = [n for n in ast.walk(main) if isinstance(n, ast.Call)
+             and isinstance(n.func, ast.Name) and n.func.id == "resolution_writes"]
+    if len(calls) != 1 or ast.literal_eval(calls[0].args[1]) != (1280, 720):
+        raise SystemExit("Packaged AOT resolution template is not canonical")
+    print("Verified packaged aspect selection and AOT resolution template")
+
+
 def check(root, image, tag, sha):
+    check_display_profile(root)
     if (root / "armada-image.txt").read_text().strip() != image:
         raise SystemExit("Packaged image differs from the pinned image")
     if sha:

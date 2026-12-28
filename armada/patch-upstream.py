@@ -413,3 +413,12 @@ fi''',
         read -r scaled_render scaled_output < <("$PYTHON" scripts/patches.py --print-scaled --settings "$BB_CONFIG") || true
     fi
 fi''')
+
+# The ARM64 AOT catalog fingerprints the fixed 1280x720 scene template
+# (with the 1920x1080 UI). Do not bake arbitrary scene sizes into executable
+# bytes: PatchSceneSize supplies BB_RENDER_RES through the compiled native
+# immediate hook slots. Keeping the template intact allows the existing
+# variant to match at startup, including 4:3 and 16:10 profiles.
+replace_exact('scripts/patches.py',
+    '        writes+=resolution_writes(a.xml,size,a.app_version,segments,ui)',
+    '        writes+=resolution_writes(a.xml,(1280,720),a.app_version,segments,ui)')
