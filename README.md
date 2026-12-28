@@ -1,42 +1,88 @@
 # BB4Armada-Core
 
-**Native Bloodborne runtime for ArmadaOS and Linux ARM64 handhelds.**
+**Native Bloodborne compatibility runtime for ArmadaOS and Linux ARM64 handhelds.**
 
-[BB4Armada](https://github.com/millee91/BB4Armada) · [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild)
+[BB4Armada](https://github.com/millee91/BB4Armada) · [BB4Armada-Rebuild](https://github.com/millee91/BB4Armada-Rebuild) · [Latest stable release](https://github.com/millee91/BB4Armada/releases/latest)
+
+This repository contains the Linux ARM64 runtime and packaging tooling. For downloads, initial installation and the required folder layout, follow the [main BB4Armada quick start](https://github.com/millee91/BB4Armada#quick-start).
+
+## Device compatibility
+
+| Device | Status |
+| --- | --- |
+| Retroid Pocket 6 (12 GB, Snapdragon 8 Gen 2 / Adreno 740, ArmadaOS) | On-device tested |
+| Retroid Pocket Nova (QCS8550 / Adreno 740) | Native 4:3 and Vela display profile implemented; Nova hardware testing pending |
+| AYN Odin 2 / Mini / Portal and AYN Thor (Base / Pro / Max) | Expected to benefit from the same AOT optimization in a compatible ARM64 Linux environment; not device-tested |
+
+Hardware similarity is not a compatibility guarantee. Firmware, drivers, cooling and OS support may differ. All BB4Armada on-device testing to date has been performed on the 12 GB Retroid Pocket 6.
+
+## Performance and Vela
+
+The Rebuild tool offers the `RP6 Optimized (O2)` AOT compiler profile. The optional runtime performance profile (`--rp6-performance`) creates a separate `data/bbport-rp6.ini`, keeping the regular settings file intact. It uses 960×540 output in the standard 16:9 configuration, live resolution, Lower (1) model detail and reduced graphics effects (chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections disabled).
+
+The in-game menu (Insert or L3+R3) allows persistent 30/60 FPS limit selection. Restart the game to apply changes. A frame-rate limit is a target, not a guarantee of achieved FPS.
+
+### Native aspect ratios and Vela
+
+Select **Aspect ratio (next launch)** in the in-game settings: Auto (display), 16:9, 4:3 or 16:10. Automatic mode uses the available panel information and includes a Nova device-tree fallback. Camera, UI viewport and HUD placement are adapted to the selected aspect ratio.
+
+| Aspect ratio | Vela scene and swapchain size |
+| --- | --- |
+| 16:9 | 960×540 |
+| 4:3 (Nova profile) | 640×480 |
+| 16:10 | 640×400 on a 1280×800 panel; otherwise 960×600 |
+
+Enable **Vela at next launch** in the menu, or use `--vela` in your Steam launch setup. Vela mode uses a fixed native surface and disables the game's internal upscaler, allowing external Vela upscaling and frame generation to be configured separately. 4:3 may use GPU upscaling in Vela; NPU model availability depends on the external Vela setup. Vela's final output resolution is controlled by Vela and the display environment.
+
+Native 4:3 with Vela detection has been verified on RP6. The Nova profile is implemented but has not yet been tested on Nova hardware; 16:10 profiles also await on-device validation.
+
+Examples (run from the runtime directory or use the flags in your Steam launch setup):
+
+```bash
+./bloodborne.sh --vela --aspect=4:3
+./bloodborne.sh --aspect=16:9 --native
+./bloodborne.sh --rp6-performance
+```
 
 ## Online play
 
-On ArmadaOS, BB4Armada-Core supports two working community online servers: **The Hunter's Dream** (Discord account linking) and **SuperMedo** (Discord account linking or Online ID and password). Both can be freely selected in the in-game online settings; the saved server selection takes effect on the next launch. Online and offline play can also be selected. BB4Armada is an independent, unofficial client for these services.
+BB4Armada supports two community online servers:
+
+- **The Hunter's Dream** — Discord account linking.
+- **SuperMedo** — Discord account linking or a SuperMedo Online ID and password.
+
+Online play is the default when no offline preference has been set. Choose the server or switch between online and offline play in the in-game online settings. The saved server choice takes effect on the next launch. If the Discord sign-in browser remains open after login, close it manually.
+
+BB4Armada is an independent, unofficial client for these community services. Availability and matchmaking depend on the selected server.
 
 ## In-app runtime updates
 
-The standard launcher checks the public BB4Armada GitHub releases at startup. When a newer runtime is available, the updater downloads it, verifies its SHA-256 checksum and activates it. No GitHub login or personal access token is required. The update process keeps the existing `game/`, `aot/`, `data/` and settings files.
+The standard launcher checks the public GitHub releases at startup. The updater can download newer runtime releases (including prereleases), verify the SHA-256 checksum and activate the updated runtime. No GitHub account or personal access token is required. If a graphical prompt is unavailable, the updater may install automatically.
 
-## Retroid Pocket 6 performance profile
+The existing `game/`, `aot/`, `data/` and settings are preserved. AOT output is generated locally and is not included in runtime updates; a newer Rebuild Tool may be necessary if a future runtime needs additional AOT features.
 
-All BB4Armada on-device testing has been carried out on a **Retroid Pocket 6 with 12 GB RAM**, running ArmadaOS (Qualcomm Snapdragon 8 Gen 2 / Adreno 740).
+To check manually or roll back to the previous installed runtime, exit the game and run from the runtime folder:
 
-Other handhelds with Snapdragon 8 Gen 2 or equivalent silicon, such as the Retroid Pocket Nova (QCS8550 / Adreno 740), AYN Odin 2, Odin 2 Mini, Odin 2 Portal and AYN Thor (Base, Pro and Max), are expected to benefit from the same AOT compiler optimization when running a compatible ARM64 Linux environment. These are hardware-based expectations rather than device compatibility guarantees; firmware, drivers, cooling and OS support may differ.
+```bash
+python3 updater.py --check-update
+python3 updater.py --rollback
+```
 
-The optional Retroid Pocket 6 profile is designed to reduce GPU load while keeping the regular settings file unchanged. It creates a separate `data/bbport-rp6.ini` with:
+The updater currently has no stable-only channel selector. GitHub's Latest label identifies the stable release for manual downloads.
 
-- 960×540 scene rendering and output, with live resolution enabled.
-- 30 FPS target and model LOD 2.
-- Chromatic aberration, depth of field, motion blur, SSAO, game anti-aliasing, dynamic shadows and screen-space reflections disabled.
+## Troubleshooting
 
-Enable it with the `--rp6-performance` launch option.
-
-## 540p Vela profile
-
-The `--vela` launch option requests a fixed **960×540** scene and output, disables the game's internal upscaler and prepares the runtime for external Vela integration. Vela supplies the upscaling and frame-generation stage through the user's Steam setup.
+- If the game fails to start after changing the aspect ratio, select 16:9 with `./bloodborne.sh --aspect=16:9 --native` and inspect `launch.log`. In-game aspect and Vela changes apply after restarting.
+- For an AOT miss, review `app/logs/aot-misses.log` inside the active runtime (the updater may store active versions under `.bb-updates/versions/`). Use a matching release's Rebuild Tool if a new AOT build is required.
+- Report problems with the runtime release tag, device, selected profile and relevant log excerpts. Never include credentials, game files or proprietary game-derived AOT output.
 
 ## Build from source
 
-ArmadaOS build and packaging helpers are in `armada/`. The [candidate build workflow](https://github.com/millee91/BB4Armada/actions/workflows/candidate-builds.yml) compiles Core into a downloadable Actions artifact.
+ArmadaOS build and packaging helpers are in [armada/](armada/). The [candidate build workflow](https://github.com/millee91/BB4Armada/actions/workflows/candidate-builds.yml) produces ARM64 test artifacts and publishes automatic upstream prereleases after verification. See [ArmadaOS tooling](armada/README.md) for build and packaging checks.
 
 ## Game files
 
-Users must supply their own lawfully obtained game files and generate game-specific AOT libraries locally with BB4Armada-Rebuild. This project does not distribute game data, PKGs, executable dumps or precompiled game-specific AOT libraries.
+Users must supply their own lawfully obtained game files and generate game-specific AOT libraries locally with BB4Armada-Rebuild. This project does not distribute game data, PKGs, executable dumps, decryption keys or precompiled game-specific AOT libraries.
 
 ## License and credits
 
